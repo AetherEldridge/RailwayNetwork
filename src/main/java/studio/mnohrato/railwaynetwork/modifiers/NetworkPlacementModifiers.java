@@ -25,7 +25,7 @@ public class NetworkPlacementModifiers extends PlacementModifier
 	public Stream< BlockPos > getPositions( @NotNull PlacementContext ctx, @NotNull RandomSource rand, @NotNull BlockPos pos )
 	{
 		JSONConfig set = ForgeTOMLConfig.get( ctx.getLevel( ).getLevel( ).dimension( ).location( ) );
-		if( set == null ) return Stream.empty();
+		if( set == null ) return Stream.empty( );
 		JSONConfig.WorldGen cfg = set.generation( );
 		if( !cfg.xChunkPos( ).contains( ( pos.getX( ) >> 4 ) % cfg.xCycle( ) ) &&
 			!cfg.zChunkPos( ).contains( ( pos.getZ( ) >> 4 ) % cfg.zCycle( ) ) &&

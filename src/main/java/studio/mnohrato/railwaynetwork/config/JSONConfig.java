@@ -48,7 +48,7 @@ public record JSONConfig( Bridge bridgeX, Bridge bridgeZ, Bridge bridgeC, Pier p
 		
 		public enum PierType
 		{
-			FRUSTUM, PILLAR, FLOATER, NONE;
+			FRUSTUM, PILLAR, FLOATER, NONE
 		}
 	}
 	

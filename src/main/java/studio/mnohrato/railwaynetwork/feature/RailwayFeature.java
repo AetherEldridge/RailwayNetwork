@@ -76,13 +76,14 @@ public class RailwayFeature extends Feature< NoneFeatureConfiguration >
 						BlockState state = AliasMethod.getRandom( weightTable );
 						BlockState target = level.getBlockState( mutable );
 						if( state.is( Blocks.STRUCTURE_VOID ) || target.is( Blocks.BEDROCK ) ) continue;
+						// fixme: if( ForgeTOMLConfig.addToTrackGraph || state.is( AllTags.AllBlockTags.TRACKS.tag ) ) TrackGraph.onRailAdded( level, mutable, state );
 						level.setBlock( mutable, state, ForgeTOMLConfig.blockPlacingFlag );
 					}
 				}
 			}
 		}
 		
-		if( pierCfg == null || !hasPier( pierCfg , genCfg , chunkX , chunkZ ) || pierCfg.type() == JSONConfig.Pier.PierType.NONE ) return true;
+		if( pierCfg == null || !hasPier( pierCfg, genCfg, chunkX, chunkZ ) || pierCfg.type( ) == JSONConfig.Pier.PierType.NONE ) return true;
 		
 		boolean isFloaterType = pierCfg.type( ) == JSONConfig.Pier.PierType.FLOATER;
 		boolean isFrustumType = pierCfg.type( ) == JSONConfig.Pier.PierType.FRUSTUM;

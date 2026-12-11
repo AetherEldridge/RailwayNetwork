@@ -1,13 +1,11 @@
 package studio.mnohrato.railwaynetwork.content;
 
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.worldgen.BootstapContext;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 import net.minecraftforge.common.world.BiomeModifier;
@@ -20,10 +18,7 @@ import studio.mnohrato.railwaynetwork.modifiers.AddRailwayBiomeModifier;
 
 public class RWNBiomeModifiers
 {
-	public static final DeferredRegister< Codec< ? extends BiomeModifier > > BIOME_MODIFIERS = DeferredRegister.create(
-		ForgeRegistries.Keys.BIOME_MODIFIER_SERIALIZERS,
-		RailwayNetwork.MOD_ID
-	);
+	public static final DeferredRegister< Codec< ? extends BiomeModifier > > BIOME_MODIFIERS = RailwayNetwork.dr( ForgeRegistries.Keys.BIOME_MODIFIER_SERIALIZERS );
 	
 	public static final RegistryObject< Codec< AddRailwayBiomeModifier > > ADD_RAILWAYS = BIOME_MODIFIERS.register( "add_railways", ( ) -> AddRailwayBiomeModifier.CODEC );
 	

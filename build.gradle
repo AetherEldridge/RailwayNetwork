@@ -99,9 +99,9 @@ dependencies {
 	}
 	
 	[
-		"curse.maven:embeddium-908741:5681725",
-		"curse.maven:oculus-581495:6020952",
-		"curse.maven:euphoria-patches-915902:8791862",
+//		"curse.maven:embeddium-908741:5681725",
+//		"curse.maven:oculus-581495:6020952",
+//		"curse.maven:euphoria-patches-915902:8791862",
 		"curse.maven:chunky-pregenerator-forge-485681:5320028",
 		"curse.maven:xaeros-minimap-263420:9067172",
 		"curse.maven:xaeros-world-map-317780:8698646"

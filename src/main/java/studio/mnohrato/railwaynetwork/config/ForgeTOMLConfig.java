@@ -24,12 +24,14 @@ public class ForgeTOMLConfig
 		Predicators::testDimProfile
 	);
 	private static final ForgeConfigSpec.IntValue BLOCK_PLACING_FLAG = BD.defineInRange( "block_placing_flag", 2, 1, 127 );
+	private static final ForgeConfigSpec.BooleanValue ADD_TO_TRACK_GRAPH = BD.define( "add_to_track_graph", true );
 	private static final ForgeConfigSpec SPEC = BD.build( );
 	
 	private static final Map< ResourceLocation, String > PROFILES = new HashMap<>( );
 	private static final Map< String, JSONConfig > CONFIG_SET = new HashMap<>( );
 	
 	public static int blockPlacingFlag;
+	public static boolean addToTrackGraph;
 	
 	public static JSONConfig get( ResourceLocation loc )
 	{
@@ -45,6 +47,7 @@ public class ForgeTOMLConfig
 	public static void onLoad( ModConfigEvent event )
 	{
 		blockPlacingFlag = BLOCK_PLACING_FLAG.get( );
+		addToTrackGraph = ADD_TO_TRACK_GRAPH.get( );
 		
 		HashMap< ResourceLocation, String > result = Parsers.parseProfile( DIMENSION_PROFILES.get( ) );
 		result.forEach( ( loc, prof ) -> {
