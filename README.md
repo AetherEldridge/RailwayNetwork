@@ -6,6 +6,14 @@
 
 以[中文](README_zh.md)阅读
 
+---
+
+> This project is getting ready to completely rewrite the generation logic to make railway generation more
+> natural, and details like stations and signals will become much richer! But this will bring a lot of incompatible
+> changes!
+
+---
+
 ## Introduction
 
 This mod adds a railway network to Minecraft, allowing players to travel long distances smoothly and conveniently
@@ -78,21 +86,26 @@ railwaynetwork
         rail_z.json
 ```
 
-`common.toml` is the basic description for dimension generation, while each of the other folders describes how a dimension is generated and what style of railway network it produces.
+`common.toml` is the basic description for dimension generation, while each of the other folders describes how a
+dimension is generated and what style of railway network it produces.
 
 ### `common.toml` File
 
 Its content should look like this:
+
 ```toml
 profiles = ["minecraft:overworld=overworld", "minecraft:the_nether=the_nether", "minecraft:the_end=the_end"]
 #Range: 1 ~ 127
 block_placing_flag = 2
 ```
 
-The `profiles` key stores the mapping between dimension IDs and style file names. Each entry should be in the format `namespace:dimension=profile`, which means:
+The `profiles` key stores the mapping between dimension IDs and style file names. Each entry should be in the format
+`namespace:dimension=profile`, which means:
 > Dimension `namespace:dimension` uses the style defined in the `profile` folder
 
-The `block_placing_flag` key indicates which aspects should change when placing rail blocks in structures. Its value is the sum of constants representing the changes below:
+The `block_placing_flag` key indicates which aspects should change when placing rail blocks in structures. Its value is
+the sum of constants representing the changes below:
+
 ```java
 // These are individual values
 public static final int UPDATE_NEIGHBORS = 1;
@@ -107,15 +120,20 @@ public static final int UPDATE_NONE = 4;
 public static final int UPDATE_ALL = 3;
 public static final int UPDATE_ALL_IMMEDIATE = 11;
 ```
-It affects how neighboring blocks behave, which can impact performance. If you really don’t understand it, you can ask an AI, or just leave this value as it is.
+
+It affects how neighboring blocks behave, which can impact performance. If you really don’t understand it, you can ask
+an AI, or just leave this value as it is.
 
 ### Style Folder
 
-Each style folder contains five files, where `rail_c.json`, `rail_x.json`, and `rail_z.json` define the railway itself; `pier.json` describes the bridge piers, and `gen.json` represents the generation rules.
+Each style folder contains five files, where `rail_c.json`, `rail_x.json`, and `rail_z.json` define the railway itself;
+`pier.json` describes the bridge piers, and `gen.json` represents the generation rules.
 
-You can also create your own folder, add these five files, and define your own railway. Roads, blue ice tracks, etc., don’t necessarily need a rail network, as long as you don’t think it breaks the game balance.
+You can also create your own folder, add these five files, and define your own railway. Roads, blue ice tracks, etc.,
+don’t necessarily need a rail network, as long as you don’t think it breaks the game balance.
 
-> Note, `overworld`, `the_nether`, and `the_end` refer to the default game dimensions and may be overridden by default configurations, so it’s recommended to avoid using these three names.
+> Note, `overworld`, `the_nether`, and `the_end` refer to the default game dimensions and may be overridden by default
+> configurations, so it’s recommended to avoid using these three names.
 
 #### `gen.json`
 
@@ -158,6 +176,7 @@ You can also create your own folder, add these five files, and define your own r
 ### `rail_c.json` `rail_x.json` and `rail_z.json`
 
 They have the same structure:
+
 ```json5
 {
   // Palette, defines what material each character corresponds to, similar to the definition of the bridge piers above.

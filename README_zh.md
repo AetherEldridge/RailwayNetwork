@@ -6,6 +6,12 @@
 
 Read in [English](README.md)
 
+---
+
+> 此项目正在准备完全重写生成逻辑以使得铁路生成更加自然，诸如车站、信号机等一类细节也将更加丰富！但这会出现大量不兼容更改！
+
+---
+
 ## 简介
 
 此模组向 Minecraft 中添加了铁路网络，能让玩家在没有传送的情况下，能够优雅而便捷地长途旅行。
@@ -47,6 +53,7 @@ gradlew build
 ## 配置说明
 
 此模组首次运行时将生成这样的配置结构：
+
 ```text
 railwaynetwork
 │  common.toml
@@ -72,11 +79,13 @@ railwaynetwork
         rail_x.json
         rail_z.json
 ```
+
 `common.toml` 是基本的维度生成描述，而其余每个文件夹都描述了一个维度如何生成和生成什么样式的铁路网络。
 
 ### `common.toml` 文件
 
 其内容应该是这样的：
+
 ```toml
 profiles = ["minecraft:overworld=overworld", "minecraft:the_nether=the_nether", "minecraft:the_end=the_end"]
 #Range: 1 ~ 127
@@ -88,6 +97,7 @@ block_placing_flag = 2
 > 维度 `namespace:dimension` 使用 `profile` 文件夹下定义的样式
 
 `block_placing_flag` 键表示放置铁路往结构的方块时，需要更改哪些内容，其值表示要下列更改的内容的常量值的和。
+
 ```java
 // 这些是独立的值
 public static final int UPDATE_NEIGHBORS = 1;
@@ -102,16 +112,17 @@ public static final int UPDATE_NONE = 4;
 public static final int UPDATE_ALL = 3;
 public static final int UPDATE_ALL_IMMEDIATE = 11;
 ```
+
 它会影响周围方块的行为，进而导致性能差异，如果您实在无法理解，可以问问 AI，或者直接不改这个值。
 
 ### 样式文件夹
 
-每个样式文件夹下包含五个文件，其中 `rail_c.json` `rail_x.json` `rail_z.json` 定义了铁路本身的内容；`pier.json` 描述桥墩，而 `gen.json` 表示生成规则。
+每个样式文件夹下包含五个文件，其中 `rail_c.json` `rail_x.json` `rail_z.json` 定义了铁路本身的内容；`pier.json` 描述桥墩，而
+`gen.json` 表示生成规则。
 
 您也可以自己新建文件夹，添加这五个文件并定义自己的铁路。公路桥，蓝冰滑道之类，不一定有铁轨的网络也是可以的，只要您不觉得破坏游戏平衡性即可。
 
 > 注意，`overworld`, `the_nether`, `the_end` 默认指代原版维度，有可能被默认配置覆盖，因此推荐您避免使用这三个名称。
-
 
 #### `gen.json`
 
@@ -154,6 +165,7 @@ public static final int UPDATE_ALL_IMMEDIATE = 11;
 ### `rail_c.json` `rail_x.json` `rail_z.json`
 
 它们的结构相同：
+
 ```json5
 {
   // 调色板，定义了每个字符对应了什么样的材料，含义和上方桥墩的定义相同。
@@ -191,7 +203,7 @@ public static final int UPDATE_ALL_IMMEDIATE = 11;
       "  AA########AA  "
     ],
     // ...
-    [],
+    [ ],
     [
       "V              V",
       "                ",

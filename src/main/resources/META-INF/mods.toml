@@ -29,3 +29,17 @@ license = "${mod_license}"
     versionRange = "${create_version_range}"
     ordering = "NONE"
     side = "BOTH"
+
+[[dependencies."${mod_id}"]]
+	modId = "createrailwaysnavigator"
+	mandatory = true
+	versionRange = "${createrailwaysnavigator_version_range}"
+	ordering = "NONE"
+	side = "BOTH"
+
+[[dependencies."${mod_id}"]]
+	modId = "railways"
+	mandatory = true
+	versionRange = "${railways_version_range}"
+	ordering = "NONE"
+	side = "BOTH"

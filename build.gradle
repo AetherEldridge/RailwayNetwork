@@ -1,7 +1,7 @@
 buildscript {
 	repositories {
-		maven {url = 'https://repo.spongepowered.org/repository/maven-public/'}
-		mavenCentral()
+		maven { url = 'https://repo.spongepowered.org/repository/maven-public/' }
+		mavenCentral( )
 	}
 	dependencies {
 		classpath 'org.spongepowered:mixingradle:0.7-SNAPSHOT'
@@ -24,7 +24,7 @@ base {
 }
 
 java {
-	toolchain.languageVersion = JavaLanguageVersion.of(17)
+	toolchain.languageVersion = JavaLanguageVersion.of "17"
 }
 
 minecraft {
@@ -34,14 +34,14 @@ minecraft {
 	
 	runs {
 		configureEach {
-			workingDirectory project.file('run')
+			workingDirectory project.file( 'run' )
 			
 			property 'forge.logging.markers', 'REGISTRIES'
 			
 			property 'forge.logging.console.level', 'debug'
 			
 			mods {
-				"${mod_id}" {
+				"${ mod_id }" {
 					source sourceSets.main
 				}
 			}
@@ -61,17 +61,17 @@ minecraft {
 		}
 		
 		data {
-			workingDirectory project.file('run-data')
+			workingDirectory project.file( 'run-data' )
 			
-			args '--mod', mod_id, '--all', '--output', file('src/generated/resources/'), '--existing', file('src/main/resources/')
+			args '--mod', mod_id, '--all', '--output', file( 'src/generated/resources/' ), '--existing', file( 'src/main/resources/' )
 		}
 	}
 }
 
 mixin {
-	add sourceSets.main, "${mod_id}.refmap.json"
+	add sourceSets.main, "${ mod_id }.refmap.json"
 	
-	config "${mod_id}.mixins.json"
+	config "${ mod_id }.mixins.json"
 }
 
 sourceSets.main.resources {
@@ -80,43 +80,57 @@ sourceSets.main.resources {
 
 repositories {
 	maven {
+		name "CurseMaven"
 		url "https://cursemaven.com"
 		content {
 			includeGroup "curse.maven"
 		}
 	}
+	maven {
+		name "Create"
+		url "https://maven.createmod.net"
+	}
 }
 
 dependencies {
+	
 	minecraft "net.minecraftforge:forge:1.20.1-47.4.0"
 	annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
 	
-	[
-		"curse.maven:create-328085:7178761",
-	].forEach {
-		runtimeOnly fg.deobf(it)
-		compileOnly fg.deobf(it)
-	}
+	compileOnly fg.deobf( "com.simibubi.create:create-1.20.1:6.0.8-288:slim" )
+	runtimeOnly fg.deobf( "com.simibubi.create:create-1.20.1:6.0.8-288:all" )
 	
-	[
-//		"curse.maven:embeddium-908741:5681725",
-//		"curse.maven:oculus-581495:6020952",
-//		"curse.maven:euphoria-patches-915902:8791862",
-		"curse.maven:chunky-pregenerator-forge-485681:5320028",
-		"curse.maven:xaeros-minimap-263420:9067172",
-		"curse.maven:xaeros-world-map-317780:8698646"
-	].forEach {
-		runtimeOnly fg.deobf(it)
-	}
+	compileOnly fg.deobf( "curse.maven:create-steam-n-rails-688231:7758640" )
+	runtimeOnly fg.deobf( "curse.maven:create-steam-n-rails-688231:7758640" )
+	
+	compileOnly fg.deobf( "curse.maven:create-railways-navigator-935929:8974238" )
+	runtimeOnly fg.deobf( "curse.maven:create-railways-navigator-935929:8974238" )
+	
+	//	runtimeOnly fg.deobf( "curse.maven:embeddium-908741:5681725" )
+	//	runtimeOnly fg.deobf( "curse.maven:oculus-581495:6020952" )
+	//	runtimeOnly fg.deobf( "curse.maven:euphoria-patches-915902:8791862" )
+	
+	// To make it easier to observe the actual conditions of railway generation,
+	// the map and terrain generation mods for auxiliary use only;
+	// these mods are not dependencies of this mod.
+	runtimeOnly fg.deobf( "curse.maven:chunky-pregenerator-forge-485681:5320028" )
+	runtimeOnly fg.deobf( "curse.maven:xaeros-minimap-263420:9067172" )
+	runtimeOnly fg.deobf( "curse.maven:xaeros-world-map-317780:8698646" )
+	
+	testImplementation platform( 'org.junit:junit-bom:6.0.0' )
+	testImplementation 'org.junit.jupiter:junit-jupiter'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
-tasks.named('processResources', ProcessResources).configure {
-	var replaceProperties = [
+tasks.named( 'processResources', ProcessResources ).configure {
+	def replaceProperties = [
 		minecraft_version_range: minecraft_version_range,
 		forge_version_range: forge_version_range,
 		loader_version_range: loader_version_range,
 		
 		create_version_range: create_version_range,
+		createrailwaysnavigator_version_range: createrailwaysnavigator_version_range,
+		railways_version_range: railways_version_range,
 		
 		mod_id: mod_id,
 		mod_name: mod_name,
@@ -128,12 +142,12 @@ tasks.named('processResources', ProcessResources).configure {
 	
 	inputs.properties replaceProperties
 	
-	filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) {
-		expand replaceProperties + [project: project]
+	filesMatching( [ 'META-INF/mods.toml', 'pack.mcmeta' ] ) {
+		expand replaceProperties + [ project: project ]
 	}
 }
 
-tasks.named('jar', Jar).configure {
+tasks.named( 'jar', Jar ).configure {
 	manifest {
 		attributes(
 			[
@@ -143,7 +157,7 @@ tasks.named('jar', Jar).configure {
 				"Implementation-Title": project.name,
 				"Implementation-Version": mod_version,
 				"Implementation-Vendor": mod_authors,
-				"Implementation-Timestamp": new Date().format("yyyy-MM-dd'T'HH:mm:ssZ")
+				"Implementation-Timestamp": new Date( ).format( "yyyy-MM-dd'T'HH:mm:ssZ" )
 			]
 		)
 	}
@@ -151,6 +165,10 @@ tasks.named('jar', Jar).configure {
 	finalizedBy 'reobfJar'
 }
 
-tasks.withType(JavaCompile).configureEach {
+tasks.withType( JavaCompile ).configureEach {
 	options.encoding = 'UTF-8'
+}
+
+test {
+	useJUnitPlatform( )
 }
