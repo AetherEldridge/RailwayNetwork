@@ -32,14 +32,14 @@ license = "${mod_license}"
 
 [[dependencies."${mod_id}"]]
 	modId = "createrailwaysnavigator"
-	mandatory = true
+	mandatory = false
 	versionRange = "${createrailwaysnavigator_version_range}"
 	ordering = "NONE"
 	side = "BOTH"
 
 [[dependencies."${mod_id}"]]
 	modId = "railways"
-	mandatory = true
+	mandatory = false
 	versionRange = "${railways_version_range}"
 	ordering = "NONE"
 	side = "BOTH"

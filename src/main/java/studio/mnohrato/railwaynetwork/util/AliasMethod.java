@@ -11,6 +11,9 @@ public class AliasMethod< K >
 	private final double[] prob;
 	private final int[] alias;
 	
+	@SuppressWarnings(
+		value = "DataFlowIssue"
+	)
 	public AliasMethod( @NotNull Map< K, Integer > weights )
 	{
 		keys = new ArrayList<>( weights.keySet( ) );
