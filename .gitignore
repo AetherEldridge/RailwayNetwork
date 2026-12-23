@@ -23,3 +23,5 @@ run
 /src/generated/
 /draft/
 /devtools/nbt-to-char-matrix/generated/
+/libs/
+/logs/
