@@ -27,7 +27,7 @@ public class RailwayNetwork
 	
 	public RailwayNetwork( @NotNull FMLJavaModLoadingContext ctx )
 	{
-		ctx.registerConfig( ModConfig.Type.COMMON, ForgeTOMLConfig.SPEC( ), MOD_ID + "/common.toml" );
+		ctx.registerConfig( ModConfig.Type.COMMON, ForgeTOMLConfig.spec( ), MOD_ID + "/common.toml" );
 		IEventBus modEventBus = ctx.getModEventBus( );
 		
 		RWNBiomeModifiers.BIOME_MODIFIERS.register( modEventBus );
@@ -51,5 +51,11 @@ public class RailwayNetwork
 	public static < S > DeferredRegister< S > dr( ResourceKey< Registry< S > > registry )
 	{
 		return DeferredRegister.create( registry, MOD_ID );
+	}
+	
+	@NotNull
+	public static < R > ResourceKey< Registry< R > > rk( String s )
+	{
+		return ResourceKey.createRegistryKey( rl( s ) );
 	}
 }

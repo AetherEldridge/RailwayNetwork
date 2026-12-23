@@ -1,5 +1,12 @@
 #!/usr/bin/env python3
-"""Convert a Minecraft structure NBT file into station template JSON.
+"""
+
+===============================================================================
+Haven't found a way to save block entity properties from within the game yet,
+so this script can't handle block entities in NBT files for now.
+===============================================================================
+
+Convert a Minecraft structure NBT file into station template JSON.
 
 The three generated documents match the serialization formats used by the
 ``studio.mnohrato.railwaynetwork.station`` package:

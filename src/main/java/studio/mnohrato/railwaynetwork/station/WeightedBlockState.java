@@ -1,8 +1,8 @@
 package studio.mnohrato.railwaynetwork.station;
 
-import java.util.Objects;
-
 import net.minecraft.world.level.block.state.BlockState;
+
+import java.util.Objects;
 
 /// One alternative in a weighted palette entry.
 public record WeightedBlockState( BlockState state, int weight )

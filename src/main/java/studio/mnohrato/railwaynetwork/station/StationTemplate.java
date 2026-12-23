@@ -57,7 +57,8 @@ public record StationTemplate( ResourceLocation id, StationLayout layout, Statio
 		{
 			for( int x = 0; x < trackRules.width( ); x++ )
 			{
-				char character = trackRules.rows( ).get( z ).charAt( x ); if( character == StationPalette.EMPTY ) continue;
+				char character = trackRules.rows( ).get( z ).charAt( x );
+				if( character == StationPalette.EMPTY ) continue;
 				if( !trackRules.gaugePalette( ).containsKey( character ) )
 					return buildError( "Station track rules '%s' use '%s' at x=%d, z=%d but their gauge palette does not define it", id, character, x, z );
 			}
