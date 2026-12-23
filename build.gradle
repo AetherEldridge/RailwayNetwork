@@ -79,6 +79,9 @@ sourceSets.main.resources {
 }
 
 repositories {
+	flatDir {
+		dirs 'libs'
+	}
 	maven {
 		name "CurseMaven"
 		url "https://cursemaven.com"
@@ -106,16 +109,18 @@ dependencies {
 	compileOnly fg.deobf( "curse.maven:create-railways-navigator-935929:8974238" )
 	runtimeOnly fg.deobf( "curse.maven:create-railways-navigator-935929:8974238" )
 	
+	compileOnly fg.deobf( "curse.maven:dragonlib-946163:10520480" )
+	runtimeOnly fg.deobf( "curse.maven:dragonlib-946163:10520480" )
+	
+	compileOnly fg.deobf( "curse.maven:architectury-api-419699:5137938" )
+	runtimeOnly fg.deobf( "curse.maven:architectury-api-419699:5137938" )
+	
+	runtimeOnly fg.deobf( "curse.maven:xaeros-minimap-263420:9067172" )
+	runtimeOnly fg.deobf( "curse.maven:xaeros-world-map-317780:8698646" )
+	
 	//	runtimeOnly fg.deobf( "curse.maven:embeddium-908741:5681725" )
 	//	runtimeOnly fg.deobf( "curse.maven:oculus-581495:6020952" )
 	//	runtimeOnly fg.deobf( "curse.maven:euphoria-patches-915902:8791862" )
-	
-	// To make it easier to observe the actual conditions of railway generation,
-	// the map and terrain generation mods for auxiliary use only;
-	// these mods are not dependencies of this mod.
-	runtimeOnly fg.deobf( "curse.maven:chunky-pregenerator-forge-485681:5320028" )
-	runtimeOnly fg.deobf( "curse.maven:xaeros-minimap-263420:9067172" )
-	runtimeOnly fg.deobf( "curse.maven:xaeros-world-map-317780:8698646" )
 	
 	testImplementation platform( 'org.junit:junit-bom:6.0.0' )
 	testImplementation 'org.junit.jupiter:junit-jupiter'
