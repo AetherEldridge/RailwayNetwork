@@ -6,34 +6,44 @@ Haven't found a way to save block entity properties from within the game yet,
 so this script can't handle block entities in NBT files for now.
 ===============================================================================
 
-Convert a Minecraft structure NBT file into station template JSON.
+Convert a Minecraft structure NBT file into a chunk-puzzle station template.
 
-The three generated documents match the serialization formats used by the
-``studio.mnohrato.railwaynetwork.station`` package:
+The station is split into 16x16 chunk parts, mirroring the LostCities
+multi-building approach: the station layout references a grid of parts and
+each part contains only its own blocks and track mask. The generated files
+mirror the subtree below ``data/<namespace>/railwaynetwork/``:
 
-* the station layout (character layers),
-* the station palette (character -> weighted block states), and
-* the station track rules (rail height + gauge-eligibility matrix).
+    stations/<station_id>.json
+    palettes/<station_id>/palette.json
+    track_rules/<station_id>/track_rules.json
+    station_parts/<station_id>/<chunkX>_<chunkZ>.json
 
-Track blocks are removed from the layout and written to the track rules file.
-The station is padded in X/Z to the next chunk boundary, but its Y size is kept
-unchanged. The converter is intentionally deterministic: palette characters are
+The corresponding resource ids are:
+
+    <namespace>:<station_id>                              (layout)
+    <namespace>:<station_id>/palette                      (palette)
+    <namespace>:<station_id>/track_rules                  (track rules)
+    <namespace>:<station_id>/<chunkX>_<chunkZ>            (chunk part)
+
+The station is split from its minimum coordinate corner. If the structure's X
+or Z size is not a multiple of 16, the incomplete edge chunk is completed with
+``minecraft:structure_void`` cells by default. Use ``--padding-block`` to choose
+``minecraft:barrier`` instead. These cells are ordinary palette entries in the
+generated JSON; the placement layer treats that block state as a reserved cell.
+If both X and Z already are multiples of 16, no padding is added.
+
+Track blocks are removed from the part layers and written to each part's
+``tracks`` mask. The station track rules only store ``rail_y`` and the gauge
+palette. The converter is intentionally deterministic: palette characters are
 assigned in sorted block-state order.
 
 Example:
     python nbt_to_station_json.py station_1_256_28_87.nbt --id station_1
 
-The output files are written below ``<nbt-dir>/generated`` by default:
-
-    station_1.json
-    station_1/palette.json
-    station_1/track_rules.json
-
-The generated resource ids are:
-
-    railwaynetwork:station_1                         (layout)
-    railwaynetwork:station_1/palette                 (palette)
-    railwaynetwork:station_1/track_rules             (track rules)
+The output files are written below ``<nbt-dir>/generated`` by default. Copy
+that directory's contents into ``data/<namespace>/railwaynetwork/`` to install
+them. For the bundled namespace that is
+``src/main/resources/data/railwaynetwork/railwaynetwork/``.
 
 The JSON format cannot preserve block-entity NBT or entities. They are reported
 and otherwise ignored.
@@ -58,6 +68,7 @@ AIR_BLOCK_NAMES = frozenset(
 		"minecraft:air", "minecraft:cave_air", "minecraft:void_air",
 	}
 )
+DEFAULT_PADDING_BLOCK = "minecraft:structure_void"
 
 GAUGE_CHARS = {
 	"wide": "W", "standard": "S", "narrow": "N",
@@ -181,8 +192,19 @@ def load_structure( path: Path ) -> Any:
 		raise ConversionError( f"Could not read NBT file {path}: {exception}" ) from exception
 
 
+def validate_padding_block( padding_block: str, track_blocks: dict[ str, str ] ) -> str:
+	padding_block = padding_block.strip( )
+	if not padding_block:
+		raise ConversionError( "--padding-block must not be empty" )
+	if padding_block in track_blocks:
+		raise ConversionError(
+			f"Padding block {padding_block!r} cannot also be a track block"
+		)
+	return padding_block
+
+
 def convert_structure(
-		root: Any, *, namespace: str, station_id: str, empty_mode: str, noop_blocks: set[ str ], noop_mode: str, track_blocks: dict[ str, str ], ) -> dict[ str, Any ]:
+		root: Any, *, namespace: str, station_id: str, empty_mode: str, noop_blocks: set[ str ], noop_mode: str, track_blocks: dict[ str, str ], padding_block: str, ) -> dict[ str, Any ]:
 	width, height, depth = structure_size( root )
 	if "palette" not in root or "blocks" not in root:
 		raise ConversionError( "NBT root must contain 'palette' and 'blocks' tags" )
@@ -200,6 +222,9 @@ def convert_structure(
 
 	width_padded = (width + CHUNK_SIZE - 1) // CHUNK_SIZE * CHUNK_SIZE
 	depth_padded = (depth + CHUNK_SIZE - 1) // CHUNK_SIZE * CHUNK_SIZE
+	chunk_count_x = width_padded // CHUNK_SIZE
+	chunk_count_z = depth_padded // CHUNK_SIZE
+	padding_used = width_padded != width or depth_padded != depth
 
 	normal_cells: list[ tuple[ int, int, int, str ] ] = [ ]
 	explicit_air_cells: list[ tuple[ int, int, int ] ] = [ ]
@@ -267,7 +292,8 @@ def convert_structure(
 	used_gauges = sorted( { track_blocks[ name ] for x, y, z, name in track_cells } )
 	gauge_chars = { gauge: GAUGE_CHARS[ gauge ] for gauge in used_gauges }
 
-	include_air = empty_mode == "air" or noop_mode == "air" or bool( explicit_air_cells )
+	padding_is_air = padding_used and padding_block in AIR_BLOCK_NAMES
+	include_air = empty_mode == "air" or noop_mode == "air" or bool( explicit_air_cells ) or padding_is_air
 	state_order = sorted( normal_states )
 	character_iterator = iter_characters( )
 	state_to_char: dict[ str, str ] = { }
@@ -276,28 +302,43 @@ def convert_structure(
 	if include_air:
 		char_to_state[ AIR_CHAR ] = "minecraft:air"
 
-	for state in state_order:
+	def next_character( ) -> str:
 		try:
-			character = next( character_iterator )
+			return next( character_iterator )
 		except StopIteration as exception:
 			raise ConversionError(
 				"The structure contains too many distinct block states for the "
 				"single-character station palette."
 			) from exception
+
+	for state in state_order:
+		character = next_character( )
 		state_to_char[ state ] = character
 		char_to_state[ character ] = state
 
-	# Build the layout grid. Cells outside the original NBT volume are padding
-	# and must remain no-op (space), never air.
+	padding_char: str | None = None
+	if padding_used:
+		if padding_block in AIR_BLOCK_NAMES:
+			padding_char = AIR_CHAR
+		else:
+			if padding_block not in state_to_char:
+				character = next_character( )
+				state_to_char[ padding_block ] = character
+				char_to_state[ character ] = padding_block
+			padding_char = state_to_char[ padding_block ]
+
+	# Build the full chunk-aligned layout grid. Cells inside the original NBT
+	# bounds follow --empty-mode; cells outside them are padding and must be
+	# filled with the reserved padding block.
 	fill_character = AIR_CHAR if empty_mode == "air" else " "
 	grid: list[ list[ list[ str ] ] ] = [ ]
 	for _y in range( height ):
 		layer: list[ list[ str ] ] = [ ]
 		for z in range( depth_padded ):
 			if z < depth:
-				row = [ fill_character ] * width + [ " " ] * (width_padded - width)
+				row = [ fill_character ] * width + [ padding_char or " " ] * (width_padded - width)
 			else:
-				row = [ " " ] * width_padded
+				row = [ padding_char or " " ] * width_padded
 			layer.append( row )
 		grid.append( layer )
 
@@ -310,36 +351,70 @@ def convert_structure(
 	for x, y, z, name in track_cells:
 		grid[ y ][ z ][ x ] = AIR_CHAR if empty_mode == "air" else " "
 
-	layers = [ [ "".join( row ) for row in layer ] for layer in grid ]
-
-	track_rows: list[ list[ str ] ] = [ [ " " ] * width_padded for _ in range( depth_padded ) ]
+	track_rows_by_part: dict[ tuple[ int, int ], list[ list[ str ] ] ] = { }
 	for x, y, z, name in track_cells:
 		if y != rail_y:
 			raise ConversionError( f"Internal error: track at unexpected Y {y}" )
-		track_rows[ z ][ x ] = gauge_chars[ track_blocks[ name ] ]
+		part_key = (x // CHUNK_SIZE, z // CHUNK_SIZE)
+		rows = track_rows_by_part.get( part_key )
+		if rows is None:
+			rows = [ [ " " ] * CHUNK_SIZE for _ in range( CHUNK_SIZE ) ]
+			track_rows_by_part[ part_key ] = rows
+		rows[ z % CHUNK_SIZE ][ x % CHUNK_SIZE ] = gauge_chars[ track_blocks[ name ] ]
+
+	part_documents: dict[ tuple[ int, int ], dict[ str, Any ] ] = { }
+	for chunk_x in range( chunk_count_x ):
+		for chunk_z in range( chunk_count_z ):
+			layers: list[ list[ str ] ] = [ ]
+			for y in range( height ):
+				rows: list[ str ] = [ ]
+				for local_z in range( CHUNK_SIZE ):
+					global_z = chunk_z * CHUNK_SIZE + local_z
+					rows.append( "".join( grid[ y ][ global_z ][ chunk_x * CHUNK_SIZE: (chunk_x + 1) * CHUNK_SIZE ] ) )
+				layers.append( rows )
+			part_document: dict[ str, Any ] = { "layers": layers }
+			track_rows = track_rows_by_part.get( (chunk_x, chunk_z) )
+			if track_rows is not None:
+				part_document[ "tracks" ] = [ "".join( row ) for row in track_rows ]
+			part_documents[ (chunk_x, chunk_z) ] = part_document
 
 	palette_document = {
 		"palette": { character: { state: 1 } for character, state in char_to_state.items( ) }
 	}
 	layout_document = {
-		"palette": f"{namespace}:{station_id}/palette", "track_rules": f"{namespace}:{station_id}/track_rules", "layers": layers,
+		"palette": f"{namespace}:{station_id}/palette",
+		"track_rules": f"{namespace}:{station_id}/track_rules",
+		"dimx": chunk_count_x,
+		"dimz": chunk_count_z,
+		"height": height,
+		"parts": [ [ f"{namespace}:{station_id}/{chunk_x}_{chunk_z}" for chunk_z in range( chunk_count_z ) ] for chunk_x in range( chunk_count_x ) ],
 	}
 	track_rules_document = {
-		"rail_y": rail_y, "rows": [ "".join( row ) for row in track_rows ], "gauges": { gauge_chars[ gauge ]: [ gauge ] for gauge in used_gauges },
+		"rail_y": rail_y, "gauges": { gauge_chars[ gauge ]: [ gauge ] for gauge in used_gauges },
 	}
 
+	padding_cells = height * (width_padded * depth_padded - width * depth)
 	validate_documents(
-		layout_document=layout_document, palette_document=palette_document, track_rules_document=track_rules_document, expected_width=width_padded, expected_depth=depth_padded, expected_height=height, )
+		layout_document=layout_document, palette_document=palette_document, track_rules_document=track_rules_document, part_documents=part_documents, expected_dimx=chunk_count_x, expected_dimz=chunk_count_z,
+		expected_height=height, expected_width=width_padded, expected_depth=depth_padded, )
 
 	return {
 		"layout": layout_document,
 		"palette": palette_document,
 		"track_rules": track_rules_document,
+		"parts": part_documents,
+		"chunk_x": chunk_count_x,
+		"chunk_z": chunk_count_z,
+		"part_count": len( part_documents ),
 		"width": width_padded,
 		"depth": depth_padded,
 		"height": height,
 		"original_width": width,
 		"original_depth": depth,
+		"padding_x": width_padded - width,
+		"padding_z": depth_padded - depth,
+		"padding_cells": padding_cells,
+		"padding_block": padding_block if padding_used else None,
 		"rail_y": rail_y,
 		"track_count": len( track_cells ),
 		"track_ys": track_ys,
@@ -358,7 +433,8 @@ def convert_structure(
 
 
 def validate_documents(
-		*, layout_document: dict[ str, Any ], palette_document: dict[ str, Any ], track_rules_document: dict[ str, Any ], expected_width: int, expected_depth: int, expected_height: int, ) -> None:
+		*, layout_document: dict[ str, Any ], palette_document: dict[ str, Any ], track_rules_document: dict[ str, Any ], part_documents: dict[ tuple[ int, int ], dict[ str, Any ] ], expected_dimx: int,
+		expected_dimz: int, expected_height: int, expected_width: int, expected_depth: int, ) -> None:
 	"""Mirror the important codec checks in Java without needing the block registry."""
 	palette = palette_document.get( "palette" )
 	if not isinstance( palette, dict ) or not palette:
@@ -372,50 +448,72 @@ def validate_documents(
 		if any( not isinstance( weight, int ) or weight <= 0 for weight in alternatives.values( ) ):
 			raise ConversionError( f"Generated palette entry {character!r} has an invalid weight" )
 
-	if expected_width % CHUNK_SIZE != 0 or expected_depth % CHUNK_SIZE != 0:
-		raise ConversionError(
-			f"Generated footprint {expected_width}x{expected_depth} is not chunk aligned"
-		)
-
-	layers = layout_document.get( "layers" )
-	if not isinstance( layers, list ) or len( layers ) != expected_height:
-		raise ConversionError( "Generated layout has the wrong height" )
-	for y, layer in enumerate( layers ):
-		if not isinstance( layer, list ) or len( layer ) != expected_depth:
-			raise ConversionError( f"Generated layout layer {y} has the wrong depth" )
-		for z, row in enumerate( layer ):
-			if not isinstance( row, str ) or len( row ) != expected_width:
-				raise ConversionError( f"Generated layout row {z} in layer {y} has the wrong width" )
-			for x, character in enumerate( row ):
-				if character != " " and character not in palette:
-					raise ConversionError(
-						f"Generated layout uses unknown character {character!r} at {(x, y, z)}"
-					)
-
-	rows = track_rules_document.get( "rows" )
 	gauges = track_rules_document.get( "gauges" )
 	rail_y = track_rules_document.get( "rail_y" )
-	if not isinstance( rows, list ) or len( rows ) != expected_depth:
-		raise ConversionError( "Generated track rules have the wrong depth" )
 	if not isinstance( gauges, dict ) or not gauges:
 		raise ConversionError( "Generated track rules have no gauge palette" )
 	if not isinstance( rail_y, int ) or not 0 <= rail_y < expected_height:
 		raise ConversionError( f"Generated rail_y {rail_y!r} is outside layout height" )
 
+	if expected_width % CHUNK_SIZE != 0 or expected_depth % CHUNK_SIZE != 0:
+		raise ConversionError(
+			f"Generated footprint {expected_width}x{expected_depth} is not chunk aligned"
+		)
+
+	if layout_document.get( "dimx" ) != expected_dimx or layout_document.get( "dimz" ) != expected_dimz:
+		raise ConversionError( "Generated layout has the wrong chunk dimensions" )
+	if layout_document.get( "height" ) != expected_height:
+		raise ConversionError( "Generated layout has the wrong height" )
+
+	parts_grid = layout_document.get( "parts" )
+	if not isinstance( parts_grid, list ) or len( parts_grid ) != expected_dimx:
+		raise ConversionError( "Generated layout has the wrong part grid" )
+
 	has_track = False
-	for z, row in enumerate( rows ):
-		if not isinstance( row, str ) or len( row ) != expected_width:
-			raise ConversionError( f"Generated track rule row {z} has the wrong width" )
-		for x, character in enumerate( row ):
-			if character == " ":
+	for chunk_x, column in enumerate( parts_grid ):
+		if not isinstance( column, list ) or len( column ) != expected_dimz:
+			raise ConversionError( f"Generated layout part column {chunk_x} has the wrong size" )
+		for chunk_z, part_id in enumerate( column ):
+			if not isinstance( part_id, str ):
+				raise ConversionError( f"Generated layout part at {(chunk_x, chunk_z)} is not a string" )
+			part_document = part_documents.get( (chunk_x, chunk_z) )
+			if part_document is None:
+				raise ConversionError( f"Generated layout references missing part {part_id!r}" )
+
+			layers = part_document.get( "layers" )
+			if not isinstance( layers, list ) or len( layers ) != expected_height:
+				raise ConversionError( f"Generated part {part_id!r} has the wrong height" )
+			for y, layer in enumerate( layers ):
+				if not isinstance( layer, list ) or len( layer ) != CHUNK_SIZE:
+					raise ConversionError( f"Generated part {part_id!r} layer {y} has the wrong depth" )
+				for z, row in enumerate( layer ):
+					if not isinstance( row, str ) or len( row ) != CHUNK_SIZE:
+						raise ConversionError( f"Generated part {part_id!r} row {z} in layer {y} has the wrong width" )
+					for x, character in enumerate( row ):
+						if character != " " and character not in palette:
+							raise ConversionError(
+								f"Generated part {part_id!r} uses unknown character {character!r} at {(x, y, z)}"
+							)
+
+			tracks = part_document.get( "tracks" )
+			if tracks is None:
 				continue
-			if character not in gauges:
-				raise ConversionError(
-					f"Generated track rules use unknown gauge character {character!r} at {(x, z)}"
-				)
-			has_track = True
+			if not isinstance( tracks, list ) or len( tracks ) != CHUNK_SIZE:
+				raise ConversionError( f"Generated part {part_id!r} has the wrong track mask size" )
+			for z, row in enumerate( tracks ):
+				if not isinstance( row, str ) or len( row ) != CHUNK_SIZE:
+					raise ConversionError( f"Generated part {part_id!r} track row {z} has the wrong width" )
+				for x, character in enumerate( row ):
+					if character == " ":
+						continue
+					if character not in gauges:
+						raise ConversionError(
+							f"Generated part {part_id!r} uses unknown gauge character {character!r} at {(x, z)}"
+						)
+					has_track = True
+
 	if not has_track:
-		raise ConversionError( "Generated track rules contain no track cells" )
+		raise ConversionError( "Generated parts contain no track cells" )
 
 
 def write_json( path: Path, document: dict[ str, Any ] ) -> None:
@@ -427,11 +525,12 @@ def write_json( path: Path, document: dict[ str, Any ] ) -> None:
 
 def parse_arguments( argv: list[ str ] | None ) -> argparse.Namespace:
 	parser = argparse.ArgumentParser(
-		description="Convert a Minecraft structure NBT into station layout, palette and track-rule JSON.", formatter_class=argparse.RawDescriptionHelpFormatter,
+		description="Convert a Minecraft structure NBT into chunk-puzzle station layout, palette, track-rule and part JSON.", formatter_class=argparse.RawDescriptionHelpFormatter,
 		epilog=("Cells that originally contained no block are emitted as air by default. "
 		        "Cells that originally contained an ignored marker block (barrier/structure_void) "
 		        "are emitted as no-op spaces by default.\n"
-		        "Padding cells outside the original NBT bounds are always no-op spaces."), )
+		        "Cells outside the original NBT bounds, used to complete an incomplete edge chunk, "
+		        "are filled with --padding-block (default: minecraft:structure_void)."), )
 	parser.add_argument( "nbt", type=Path, help="Input structure NBT file" )
 	parser.add_argument(
 		"-o", "--output-dir", type=Path, help="Output directory (default: <nbt directory>/generated)", )
@@ -449,6 +548,9 @@ def parse_arguments( argv: list[ str ] | None ) -> argparse.Namespace:
 	parser.add_argument(
 		"--track-block", action="append", default=None, metavar="BLOCK[=GAUGE]", help=("Track block name and its gauge (wide/standard/narrow); may be repeated. "
 		                                                                               "Default: create:track=standard"), )
+	parser.add_argument(
+		"--padding-block", default=DEFAULT_PADDING_BLOCK, metavar="BLOCK", help=("Block used to fill the unused cells of an incomplete edge chunk. "
+		                                                                         f"Default: {DEFAULT_PADDING_BLOCK}; use minecraft:barrier for a visible marker."), )
 	return parser.parse_args( argv )
 
 
@@ -468,21 +570,26 @@ def main( argv: list[ str ] | None = None ) -> int:
 		track_blocks = parse_track_blocks(
 			arguments.track_block if arguments.track_block is not None else DEFAULT_TRACK_BLOCKS
 		)
+		padding_block = validate_padding_block( arguments.padding_block, track_blocks )
 
 		result = convert_structure(
-			root, namespace=arguments.namespace, station_id=station_id, empty_mode=arguments.empty_mode, noop_blocks=noop_blocks, noop_mode=arguments.noop_mode, track_blocks=track_blocks, )
+			root, namespace=arguments.namespace, station_id=station_id, empty_mode=arguments.empty_mode, noop_blocks=noop_blocks, noop_mode=arguments.noop_mode, track_blocks=track_blocks,
+			padding_block=padding_block, )
 	except ConversionError as exception:
 		print( f"error: {exception}", file=sys.stderr )
 		return 2
 
 	output_dir = (arguments.output_dir if arguments.output_dir is not None else nbt_path.resolve( ).parent / "generated")
-	layout_path = output_dir / f"{station_id}.json"
-	palette_path = output_dir / station_id / "palette.json"
-	track_rules_path = output_dir / station_id / "track_rules.json"
+	layout_path = output_dir / "stations" / f"{station_id}.json"
+	palette_path = output_dir / "palettes" / station_id / "palette.json"
+	track_rules_path = output_dir / "track_rules" / station_id / "track_rules.json"
+	part_dir = output_dir / "station_parts" / station_id
 
 	write_json( layout_path, result[ "layout" ] )
 	write_json( palette_path, result[ "palette" ] )
 	write_json( track_rules_path, result[ "track_rules" ] )
+	for (chunk_x, chunk_z), part_document in result[ "parts" ].items( ):
+		write_json( part_dir / f"{chunk_x}_{chunk_z}.json", part_document )
 
 	layout_id = f"{arguments.namespace}:{station_id}"
 	palette_id = f"{arguments.namespace}:{station_id}/palette"
@@ -495,9 +602,17 @@ def main( argv: list[ str ] | None = None ) -> int:
 	)
 	print(
 		f"Station footprint: {result[ 'width' ]} x {result[ 'depth' ]} "
-		f"(padded {result[ 'width' ] - result[ 'original_width' ]} in X, "
-		f"{result[ 'depth' ] - result[ 'original_depth' ]} in Z)"
+		f"(padded {result[ 'padding_x' ]} in X, {result[ 'padding_z' ]} in Z)"
 	)
+	print(
+		f"Chunk grid: {result[ 'chunk_x' ]} x {result[ 'chunk_z' ]} "
+		f"({result[ 'part_count' ]} parts)"
+	)
+	if result[ "padding_block" ] is not None:
+		print(
+			f"Chunk padding: {result[ 'padding_cells' ]} cells filled with "
+			f"{result[ 'padding_block' ]}"
+		)
 	print(
 		f"Tracks: {result[ 'track_count' ]} blocks, rail_y={result[ 'rail_y' ]}, "
 		f"{result[ 'track_lanes' ]} distinct Z lines, gauges="
@@ -531,6 +646,7 @@ def main( argv: list[ str ] | None = None ) -> int:
 	print( f"Wrote layout      {layout_path}  ({layout_id})" )
 	print( f"Wrote palette     {palette_path}  ({palette_id})" )
 	print( f"Wrote track rules {track_rules_path}  ({track_rules_id})" )
+	print( f"Wrote parts       {part_dir}  ({result[ 'part_count' ]} files)" )
 	print( "Validation passed." )
 	return 0
 

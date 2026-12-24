@@ -5,27 +5,29 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
-/// Describes which track gauges may be placed inside a station body.
+/// Describes where and with which gauges tracks may be placed in a station.
 ///
-/// The matrix has the same local `x`/`z` footprint as a station
-/// layout. Every non-blank character is looked up in `gaugePalette`; the
-/// resulting list is the set of gauges that the placement layer may choose from
-/// at that cell. It is an eligibility mask, not a complete track topology: one
-/// cell receives at most one actual track, and the station planner still has to
-/// derive straight lanes and their switches.
+/// The footprint and per-cell eligibility mask live in the individual
+/// [StationPart]s: their `tracks` field is a 16 by 16 matrix whose characters
+/// are looked up in [#gaugePalette()]. This resource only stores the
+/// station-wide rail plane and the gauge palette, so it stays small no matter
+/// how many chunks the station spans.
 ///
 /// All internal tracks are currently assumed to lie in one horizontal plane
 /// identified by [#railY()]. The switches outside the station body and the
 /// main-line exits are generated separately and are not stored here.
-public record StationTrackRules( int railY, List< String > rows, Map< Character, List< TrackGauge > > gaugePalette )
+public record StationTrackRules( int railY, Map< Character, List< TrackGauge > > gaugePalette )
 {
-	private record Raw( int railY, List< String > rows, Map< String, List< TrackGauge > > gauges )
+	private record Raw( int railY, Map< String, List< TrackGauge > > gauges )
 	{
 		private static final Codec< Raw > CODEC = RecordCodecBuilder.create( instance -> instance.group(
 			Codec.intRange( 0, Integer.MAX_VALUE ).fieldOf( "rail_y" ).forGetter( Raw::railY ),
-			Codec.STRING.listOf( ).fieldOf( "rows" ).forGetter( Raw::rows ),
 			Codec.unboundedMap( Codec.STRING, TrackGauge.CODEC.listOf( ) ).fieldOf( "gauges" ).forGetter( Raw::gauges )
 		).apply( instance, Raw::new ) );
 	}
@@ -34,45 +36,18 @@ public record StationTrackRules( int railY, List< String > rows, Map< Character,
 	
 	public StationTrackRules
 	{
-		rows = List.copyOf( rows );
 		Map< Character, List< TrackGauge > > copy = new LinkedHashMap<>( );
 		gaugePalette.forEach( ( character, gauges ) -> copy.put( character, List.copyOf( gauges ) ) );
 		gaugePalette = Collections.unmodifiableMap( copy );
 	}
 	
-	public int width( )
+	public boolean hasGauge( char character )
 	{
-		if( rows.isEmpty( ) ) return 0;
-		return rows.get( 0 ).length( );
-	}
-	
-	public int depth( )
-	{
-		return rows.size( );
-	}
-	
-	/// @return the gauges allowed at local `(x, z)`, or empty for a blank cell
-	public Optional< List< TrackGauge > > gaugesAt( int x, int z )
-	{
-		if( x < 0 || x >= width( ) || z < 0 || z >= depth( ) ) return Optional.empty( );
-		return Optional.ofNullable( gaugePalette.get( rows.get( z ).charAt( x ) ) );
-	}
-	
-	public boolean hasTrackAt( int x, int z )
-	{
-		return gaugesAt( x, z ).isPresent( );
+		return gaugePalette.containsKey( character );
 	}
 	
 	private static DataResult< StationTrackRules > fromRaw( @NotNull Raw raw )
 	{
-		if( raw.rows( ).isEmpty( ) ) return buildError( "Station track rules must contain at least one row" );
-		
-		int width = raw.rows( ).get( 0 ).length( );
-		if( width <= 0 ) return buildError( "Station track rule rows must not be empty" );
-		
-		for( int z = 0; z < raw.rows( ).size( ); z++ )
-			if( raw.rows( ).get( z ).length( ) != width ) return buildError( "Station track rule row %d has %d characters; expected %d", z, raw.rows( ).get( z ).length( ), width );
-		
 		if( raw.gauges( ).isEmpty( ) ) return buildError( "Station track rules must define a gauge palette" );
 		
 		Map< Character, List< TrackGauge > > gaugePalette = new LinkedHashMap<>( );
@@ -96,22 +71,7 @@ public record StationTrackRules( int railY, List< String > rows, Map< Character,
 			gaugePalette.put( key, List.copyOf( unique ) );
 		}
 		
-		boolean hasTrack = false;
-		for( int z = 0; z < raw.rows( ).size( ); z++ )
-		{
-			String row = raw.rows( ).get( z );
-			for( int x = 0; x < row.length( ); x++ )
-			{
-				char character = row.charAt( x );
-				if( character == StationPalette.EMPTY ) continue;
-				if( !gaugePalette.containsKey( character ) ) return buildError( "Station track rule at x=%d, z=%d uses '%s' which is not in the gauge palette", x, z, character );
-				hasTrack = true;
-			}
-		}
-		
-		if( !hasTrack ) return buildError( "Station track rules must contain at least one track cell" );
-		
-		return DataResult.success( new StationTrackRules( raw.railY( ), raw.rows( ), gaugePalette ) );
+		return DataResult.success( new StationTrackRules( raw.railY( ), gaugePalette ) );
 	}
 	
 	@NotNull
@@ -125,6 +85,6 @@ public record StationTrackRules( int railY, List< String > rows, Map< Character,
 	{
 		Map< String, List< TrackGauge > > gauges = new LinkedHashMap<>( );
 		for( Map.Entry< Character, List< TrackGauge > > entry : gaugePalette.entrySet( ) ) gauges.put( String.valueOf( entry.getKey( ) ), entry.getValue( ) );
-		return new Raw( railY, rows, gauges );
+		return new Raw( railY, gauges );
 	}
 }

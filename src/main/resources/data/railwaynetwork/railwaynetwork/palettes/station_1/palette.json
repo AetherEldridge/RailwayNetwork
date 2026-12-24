@@ -218,6 +218,9 @@
     },
     ",": {
       "minecraft:stone_bricks": 1
+    },
+    "-": {
+      "minecraft:structure_void": 1
     }
   }
 }

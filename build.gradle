@@ -102,26 +102,27 @@ dependencies {
 	compileOnly fg.deobf( "com.simibubi.create:create-1.20.1:6.0.8-288:slim" )
 	runtimeOnly fg.deobf( "com.simibubi.create:create-1.20.1:6.0.8-288:all" )
 	
-	def cursemavenImpl = { String name ->
-		compileOnly fg.deobf( name )
-		runtimeOnly fg.deobf( name )
-	}
-	def cursemavenHelperMods = { String name ->
-		runtimeOnly fg.deobf( name )
-	}
-	
-	cursemavenImpl "curse.maven:create-steam-n-rails-688231:7758640"
-	cursemavenImpl "curse.maven:create-railways-navigator-935929:8974238"
-	cursemavenImpl "curse.maven:dragonlib-946163:10520480"
-	cursemavenImpl "curse.maven:architectury-api-419699:5137938"
-	
-	cursemavenHelperMods "curse.maven:xaeros-minimap-263420:9067172"
-	cursemavenHelperMods "curse.maven:xaeros-world-map-317780:8698646"
-	cursemavenHelperMods "curse.maven:embeddium-908741:5681725"
-	cursemavenHelperMods "curse.maven:oculus-581495:6020952"
-	cursemavenHelperMods "curse.maven:euphoria-patches-915902:8791862"
-	
+	// self-made helper mod
 	runtimeOnly fg.deobf( "studio.mnohrato:cmdextra:0.8.0" )
+	
+	def cursemavenImpl = { String name ->
+		compileOnly fg.deobf( "curse.maven:$name" )
+		runtimeOnly fg.deobf( "curse.maven:$name" )
+	}
+	def cursemavenHelper = { String name ->
+		runtimeOnly fg.deobf( "curse.maven:$name" )
+	}
+	
+	cursemavenImpl "create-steam-n-rails-688231:7758640"
+	cursemavenImpl "create-railways-navigator-935929:8974238"
+	cursemavenImpl "dragonlib-946163:10520480"
+	cursemavenImpl "architectury-api-419699:5137938"
+	
+	cursemavenHelper "xaeros-minimap-263420:9067172"
+	cursemavenHelper "xaeros-world-map-317780:8698646"
+	cursemavenHelper "embeddium-908741:5681725"
+	cursemavenHelper "oculus-581495:6020952"
+	cursemavenHelper "euphoria-patches-915902:8791862"
 	
 	testImplementation platform( 'org.junit:junit-bom:6.0.0' )
 	testImplementation 'org.junit.jupiter:junit-jupiter'

@@ -8,33 +8,51 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
-/// The block layout of a station body.
+/// Describes how a station is assembled from chunk-sized [StationPart]s.
 ///
-/// Coordinates are local to the station bounding box: `x` runs from west
-/// to east, `z` from north to south and `y` upwards. The first list
-/// entry is the lowest layer. Each layer contains `depth` rows, and every
-/// row contains `width` characters.
+/// A station is a `dimx` by `dimz` grid of parts. Every part occupies exactly
+/// one 16x16 chunk column and contains the blocks for the full station height,
+/// so a world generator can place a large station one chunk at a time without
+/// touching its neighbours.
 ///
-/// Track blocks are deliberately not part of this matrix. The two required
-/// resource locations point at a [StationPalette] and a
-/// [StationTrackRules] respectively. They are resolved by
-/// [StationTemplateResolver], not by this record, so that the same palette
-/// or rule set can be reused by several layouts.
+/// `parts` is indexed `[chunkX][chunkZ]`: the outer list runs west to east and
+/// the inner list runs north to south, following the convention of the
+/// LostCities multi-building format. A block at station-local `(x, y, z)`
+/// therefore lives in part `parts[x / 16][z / 16]` at part-local
+/// `(x % 16, y, z % 16)`.
 ///
-/// Width and depth must be multiples of 16: the station footprint is
-/// chunk-aligned so that a chunk can place only its own part of a large station.
-/// The height is not constrained.
-public record StationLayout( ResourceLocation palette, ResourceLocation trackRules, List< List< String > > layers )
+/// The palette and track rules are referenced by resource location and are
+/// resolved by [StationTemplateResolver], not by this record, so the same
+/// palette or rule set can be reused by several layouts.
+public record StationLayout(
+	ResourceLocation palette,
+	ResourceLocation trackRules,
+	int dimX,
+	int dimZ,
+	int height,
+	List< List< ResourceLocation > > parts
+)
 {
 	public static final int CHUNK_SIZE = 16;
 	
-	private record Raw( ResourceLocation palette, ResourceLocation trackRules, List< List< String > > layers )
+	private record Raw(
+		ResourceLocation palette,
+		ResourceLocation trackRules,
+		int dimX,
+		int dimZ,
+		int height,
+		List< List< ResourceLocation > > parts
+	)
 	{
 		private static final Codec< Raw > CODEC = RecordCodecBuilder.create( instance -> instance.group(
 			ResourceLocation.CODEC.fieldOf( "palette" ).forGetter( Raw::palette ),
 			ResourceLocation.CODEC.fieldOf( "track_rules" ).forGetter( Raw::trackRules ),
-			Codec.list( Codec.list( Codec.STRING ) ).fieldOf( "layers" ).forGetter( Raw::layers )
+			Codec.INT.fieldOf( "dimx" ).forGetter( Raw::dimX ),
+			Codec.INT.fieldOf( "dimz" ).forGetter( Raw::dimZ ),
+			Codec.INT.fieldOf( "height" ).forGetter( Raw::height ),
+			Codec.list( Codec.list( ResourceLocation.CODEC ) ).fieldOf( "parts" ).forGetter( Raw::parts )
 		).apply( instance, Raw::new ) );
 	}
 	
@@ -42,80 +60,83 @@ public record StationLayout( ResourceLocation palette, ResourceLocation trackRul
 	
 	public StationLayout
 	{
-		List< List< String > > copiedLayers = new ArrayList<>( layers.size( ) );
-		for( List< String > layer : layers ) copiedLayers.add( List.copyOf( layer ) );
-		layers = List.copyOf( copiedLayers );
+		List< List< ResourceLocation > > copiedParts = new ArrayList<>( parts.size( ) );
+		for( List< ResourceLocation > column : parts ) copiedParts.add( List.copyOf( column ) );
+		parts = List.copyOf( copiedParts );
 	}
 	
 	/// Codes the layout while keeping validation in the codec error channel.
 	private static DataResult< StationLayout > fromRaw( @NotNull Raw raw )
 	{
-		return new StationLayout( raw.palette( ), raw.trackRules( ), raw.layers( ) ).validate( );
+		return new StationLayout( raw.palette( ), raw.trackRules( ), raw.dimX( ), raw.dimZ( ), raw.height( ), raw.parts( ) ).validate( );
 	}
 	
 	@NotNull
 	private Raw toRaw( )
 	{
-		return new Raw( palette, trackRules, layers );
+		return new Raw( palette, trackRules, dimX, dimZ, height, parts );
 	}
 	
-	public int height( )
-	{
-		return layers.size( );
-	}
-	
-	public int depth( )
-	{
-		if( layers.isEmpty( ) || layers.get( 0 ).isEmpty( ) ) return 0;
-		return layers.get( 0 ).size( );
-	}
-	
+	/// @return the station width in blocks, including all chunk padding
 	public int width( )
 	{
-		if( depth( ) == 0 || layers.get( 0 ).get( 0 ).isEmpty( ) ) return 0;
-		return layers.get( 0 ).get( 0 ).length( );
+		return dimX * CHUNK_SIZE;
 	}
 	
-	/// @return the character at local coordinates, or `' '` if the
-	/// coordinates are outside the matrix
-	public char at( int x, int y, int z )
+	/// @return the station depth in blocks, including all chunk padding
+	public int depth( )
 	{
-		if( x < 0 || x >= width( ) || y < 0 || y >= height( ) || z < 0 || z >= depth( ) ) return StationPalette.EMPTY;
-		return layers.get( y ).get( z ).charAt( x );
+		return dimZ * CHUNK_SIZE;
 	}
 	
-	/// Checks the geometry of the matrix without resolving the referenced
-	/// palette or track rules.
+	/// @return the number of chunk columns along the X axis
+	public int chunkCountX( )
+	{
+		return dimX;
+	}
+	
+	/// @return the number of chunk columns along the Z axis
+	public int chunkCountZ( )
+	{
+		return dimZ;
+	}
+	
+	/// @return the part resource that occupies local chunk `(chunkX, chunkZ)`
+	public Optional< ResourceLocation > partAt( int chunkX, int chunkZ )
+	{
+		if( chunkX < 0 || chunkX >= dimX || chunkZ < 0 || chunkZ >= dimZ ) return Optional.empty( );
+		return Optional.ofNullable( parts.get( chunkX ).get( chunkZ ) );
+	}
+	
+	/// Checks the geometry of the part grid without resolving the referenced
+	/// parts, palette or track rules.
 	public DataResult< StationLayout > validate( )
 	{
-		if( layers.isEmpty( ) ) return DataResult.error( ( ) -> "Station layout must contain at least one layer" );
+		if( dimX <= 0 || dimZ <= 0 )
+			return DataResult.error( ( ) -> "Station layout dimensions must be positive, got %dx%d chunks".formatted( dimX, dimZ ) );
 		
-		if( layers.get( 0 ).isEmpty( ) ) return DataResult.error( ( ) -> "Station layout layers must contain at least one row" );
+		if( height <= 0 ) return DataResult.error( ( ) -> "Station layout height must be positive, got " + height );
 		
-		int width = width( );
-		int depth = depth( );
-		if( width <= 0 ) return DataResult.error( ( ) -> "Station layout rows must not be empty" );
+		if( parts.size( ) != dimX )
+			return DataResult.error( ( ) -> "Station layout has %d chunk columns in X; expected %d".formatted( parts.size( ), dimX ) );
 		
-		for( int y = 0; y < layers.size( ); y++ )
+		for( int chunkX = 0; chunkX < dimX; chunkX++ )
 		{
-			List< String > layer = layers.get( y );
-			if( layer.size( ) != depth )
+			List< ResourceLocation > column = parts.get( chunkX );
+			if( column.size( ) != dimZ )
 			{
-				String message = "Station layout layer %d has %d rows; expected %d".formatted( y, layer.size( ), depth );
+				String message = "Station layout column %d has %d chunks in Z; expected %d".formatted( chunkX, column.size( ), dimZ );
 				return DataResult.error( ( ) -> message );
 			}
-			for( int z = 0; z < layer.size( ); z++ )
+			for( int chunkZ = 0; chunkZ < dimZ; chunkZ++ )
 			{
-				if( layer.get( z ).length( ) != width )
+				if( column.get( chunkZ ) == null )
 				{
-					String message = "Station layout row %d in layer %d has %d characters; expected %d".formatted( z, y, layer.get( z ).length( ), width );
+					String message = "Station layout part at chunk (%d, %d) is missing".formatted( chunkX, chunkZ );
 					return DataResult.error( ( ) -> message );
 				}
 			}
 		}
-		
-		if( width % CHUNK_SIZE != 0 ) return DataResult.error( ( ) -> "Station layout width (%d) must be a multiple of %d blocks".formatted( width, CHUNK_SIZE ) );
-		if( depth % CHUNK_SIZE != 0 ) return DataResult.error( ( ) -> "Station layout depth (%d) must be a multiple of %d blocks".formatted( depth, CHUNK_SIZE ) );
 		
 		return DataResult.success( this );
 	}
