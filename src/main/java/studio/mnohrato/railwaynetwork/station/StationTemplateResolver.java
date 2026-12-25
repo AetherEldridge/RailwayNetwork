@@ -4,11 +4,7 @@ import com.mojang.serialization.DataResult;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 /// Joins station layouts with the chunk parts, palette and track rules they
 /// reference.

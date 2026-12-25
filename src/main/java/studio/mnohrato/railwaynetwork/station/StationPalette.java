@@ -40,10 +40,8 @@ public record StationPalette( Map< Character, List< WeightedBlockState > > palet
 		palette = Collections.unmodifiableMap( copy );
 	}
 	
-	/**
-	 * @return the alternatives registered for {@code character}, or empty for an
-	 * unknown character or the reserved blank character
-	 */
+	/// @return the alternatives registered for `character`, or empty for an
+	/// unknown character or the reserved blank character
 	public @NotNull Optional< List< WeightedBlockState > > alternatives( char character )
 	{
 		return Optional.ofNullable( palette.get( character ) );
