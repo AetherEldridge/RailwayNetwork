@@ -15,7 +15,7 @@ import java.util.function.Predicate;
 @Mod.EventBusSubscriber(
 	modid = RailwayNetwork.MOD_ID
 )
-public class MHRNCmd
+public class RWNCmd
 {
 	public static final Predicate< CommandSourceStack > OPERATOR = source -> source.hasPermission( 2 );
 	
@@ -23,6 +23,6 @@ public class MHRNCmd
 	public static void onRegisterCommand( @NotNull RegisterCommandsEvent event )
 	{
 		CommandDispatcher< CommandSourceStack > dispatcher = event.getDispatcher( );
-		dispatcher.register( Commands.literal( "mhrn" ).requires( OPERATOR ).then( DebugSubCmd.build( ) ) );
+		dispatcher.register( Commands.literal( "railwaynetwork" ).requires( OPERATOR ).then( DebugSubCmd.build( ) ) );
 	}
 }
