@@ -27,31 +27,46 @@ public class BlockIterator
 		this( new BlockPos( 0, 0, 0 ), xL, yL, zL );
 	}
 	
-	/// From `min` to `max`
+	@FunctionalInterface
+	public interface XYZConsumer
+	{
+		void accept( int x, int y, int z );
+	}
+	
+	/// #### Specify coordinate minimum and maximum vertices
+	///
+	/// All coordinate components of `max` cannot be less than those of `min`; otherwise, the iterator will not traverse any blocks.
+	///
+	/// The three coordinate components in [XYZConsumer] given by the iterator are absolute coordinates,
+	/// showing the real position in the current dimension.
 	@NotNull
-	public static BlockIterator range( @NotNull BlockPos min, @NotNull BlockPos max )
+	public static BlockIterator diagonal( @NotNull BlockPos min, @NotNull BlockPos max )
 	{
 		return new BlockIterator( min, max );
 	}
 	
-	/// From `start` to `start + ( xL-1, yL-1, zL-1 )`
+	/// #### Specify coordinate minimum vertex and lengths of three sides
+	///
+	/// All three sides must be positive numbers; otherwise, the iterator will not traverse any blocks.
+	///
+	/// The three coordinate components in [XYZConsumer] given by the iterator are absolute coordinates,
+	/// showing the real position in the current dimension.
 	@NotNull
 	public static BlockIterator from( @NotNull BlockPos start, int xL, int yL, int zL )
 	{
 		return new BlockIterator( start, xL, yL, zL );
 	}
 	
-	/// From `( 0, 0, 0 )` to `( xL-1, yL-1, zL-1 )`
+	/// #### Specify the three side lengths, without the starting point
+	///
+	/// All three sides must be positive numbers; otherwise, the iterator will not traverse any blocks.
+	///
+	/// The three coordinate components in [XYZConsumer] given by the iterator are relative coordinates,
+	/// only showing the offset relative to the actual starting point.
 	@NotNull
 	public static BlockIterator diff( int xL, int yL, int zL )
 	{
 		return new BlockIterator( xL, yL, zL );
-	}
-	
-	@FunctionalInterface
-	public interface XYZConsumer
-	{
-		void accept( int x, int y, int z );
 	}
 	
 	public void iter( XYZConsumer consumer )

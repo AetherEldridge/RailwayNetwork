@@ -1,6 +1,5 @@
 package studio.mnohrato.railwaynetwork.content;
 
-import net.minecraft.core.HolderGetter;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.worldgen.BootstapContext;
 import net.minecraft.resources.ResourceKey;
