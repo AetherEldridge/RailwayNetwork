@@ -85,8 +85,7 @@ public class DebugSubCmd
 		}
 		catch( IOException ioEx )
 		{
-			RailwayNetwork.LOGGER.warn( "Cannot save to file: {}", path );
-			RailwayNetwork.LOGGER.warn( "Exception: ", ioEx );
+			RailwayNetwork.LOGGER.warn( "Cannot save to file: ", ioEx );
 			if( player != null ) player.sendSystemMessage( Component.literal( "Failed to save the structure!" ) );
 			return 1;
 		}

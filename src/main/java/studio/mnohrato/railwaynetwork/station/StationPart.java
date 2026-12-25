@@ -3,10 +3,12 @@ package studio.mnohrato.railwaynetwork.station;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.core.BlockPos;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /// One chunk-sized tile of a station.
 ///
@@ -27,17 +29,14 @@ import java.util.List;
 /// `minecraft:barrier`. They are ordinary palette characters here; the
 /// placement layer can recognise those block states and treat them as
 /// reserved cells.
-public record StationPart( List< List< String > > layers, List< String > tracks )
+public record StationPart( List< List< String > > layers, Map< BlockPos, String > nbts, List< String > tracks )
 {
-	private static final Codec< List< List< String > > > LAYERS_CODEC = Codec.list( Codec.list( Codec.STRING ) );
-	
-	private static final Codec< List< String > > TRACKS_CODEC = Codec.STRING.listOf( );
-	
-	private record Raw( List< List< String > > layers, List< String > tracks )
+	private record Raw( List< List< String > > layers, Map< BlockPos, String > nbts, List< String > tracks )
 	{
 		private static final Codec< Raw > CODEC = RecordCodecBuilder.create( instance -> instance.group(
-			LAYERS_CODEC.fieldOf( "layers" ).forGetter( Raw::layers ),
-			TRACKS_CODEC.optionalFieldOf( "tracks", List.of( ) ).forGetter( Raw::tracks )
+			Codec.list( Codec.list( Codec.STRING ) ).fieldOf( "layers" ).forGetter( Raw::layers ),
+			Codec.unboundedMap( BlockPos.CODEC, Codec.STRING ).optionalFieldOf( "nbts", Map.of( ) ).forGetter( Raw::nbts ),
+			Codec.list( Codec.STRING ).optionalFieldOf( "tracks", List.of( ) ).forGetter( Raw::tracks )
 		).apply( instance, Raw::new ) );
 	}
 	
@@ -53,13 +52,13 @@ public record StationPart( List< List< String > > layers, List< String > tracks 
 	
 	private static DataResult< StationPart > fromRaw( @NotNull Raw raw )
 	{
-		return new StationPart( raw.layers( ), raw.tracks( ) ).validate( );
+		return new StationPart( raw.layers( ), raw.nbts( ), raw.tracks( ) ).validate( );
 	}
 	
 	@NotNull
 	private Raw toRaw( )
 	{
-		return new Raw( layers, tracks );
+		return new Raw( layers, nbts, tracks );
 	}
 	
 	public int height( )
