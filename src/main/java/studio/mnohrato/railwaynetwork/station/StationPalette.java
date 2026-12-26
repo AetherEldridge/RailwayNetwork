@@ -76,7 +76,7 @@ public record StationPalette( Map< Character, List< WeightedBlockState > > palet
 			if( roll < 0 ) return alternative.state( );
 		}
 		
-		throw new AssertionError( "Weighted station palette selection fell through" );
+		throw new IllegalStateException( "Weighted station palette selection fell through" );
 	}
 	
 	private static DataResult< StationPalette > fromRaw( @NotNull Raw raw )

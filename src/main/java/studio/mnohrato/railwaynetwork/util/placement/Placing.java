@@ -20,15 +20,13 @@ import studio.mnohrato.railwaynetwork.datapack.loader.StationPartLoader;
 import studio.mnohrato.railwaynetwork.station.StationLayout;
 import studio.mnohrato.railwaynetwork.station.StationPalette;
 import studio.mnohrato.railwaynetwork.station.StationPart;
-import studio.mnohrato.railwaynetwork.station.WeightedBlockState;
 import studio.mnohrato.railwaynetwork.util.BlockIterator;
 
-import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
-public class Placement
+public class Placing
 {
 	public static boolean station( LevelWriter level, StationLayout station, @NotNull BlockPos ori )
 	{
@@ -86,16 +84,18 @@ public class Placement
 	@Nullable
 	private static BlockState getBlockState( StationPalette palette, char symbol, RandomSource random )
 	{
-		if( symbol == ' ' ) return Blocks.AIR.defaultBlockState( );
+		if( palette == null ) return null;
 		
-		BlockState blockState;
-		List< WeightedBlockState > weightedBlockStates = palette.palette( ).get( symbol );
-		if( weightedBlockStates.isEmpty( ) ) return null;
-		if( weightedBlockStates.size( ) == 1 || random == null ) blockState = weightedBlockStates.get( 0 ).state( );
-		else blockState = palette.sample( symbol, random );
-		
-		if( blockState.is( Blocks.STRUCTURE_VOID ) || blockState.is( Blocks.BARRIER ) ) return null;
-		return blockState;
+		try
+		{
+			BlockState blockState = palette.sample( symbol, random );
+			if( blockState.is( Blocks.STRUCTURE_VOID ) || blockState.is( Blocks.BARRIER ) ) return null;
+			return blockState;
+		}
+		catch( IllegalArgumentException | IllegalStateException ignored )
+		{
+			return null;
+		}
 	}
 	
 	@SuppressWarnings(
@@ -110,14 +110,19 @@ public class Placement
 		catch( CommandSyntaxException csEx )
 		{
 			RailwayNetwork.LOGGER.warn( "Invalid NBT string: ", csEx );
+			return false;
 		}
 		catch( NullPointerException npEx )
 		{
 			RailwayNetwork.LOGGER.warn( "Failed to attach NBT: ", npEx );
+			return false;
 		}
 		catch( ClassCastException ccEx )
 		{
 			RailwayNetwork.LOGGER.warn( "Block not an EntityBlock: ", ccEx );
+			return false;
 		}
+		
+		return true;
 	}
 }

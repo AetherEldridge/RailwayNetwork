@@ -20,7 +20,7 @@ import org.jetbrains.annotations.NotNull;
 import studio.mnohrato.railwaynetwork.RailwayNetwork;
 import studio.mnohrato.railwaynetwork.command.RWNSuggestions;
 import studio.mnohrato.railwaynetwork.datapack.loader.StationDataLoader;
-import studio.mnohrato.railwaynetwork.util.placement.Placement;
+import studio.mnohrato.railwaynetwork.util.placement.Placing;
 
 import java.io.File;
 import java.io.IOException;
@@ -100,6 +100,6 @@ public class DebugSubCmd
 		
 		ResourceLocation resource = ResourceLocationArgument.getId( context, "resource" );
 		
-		return Placement.station( level, StationDataLoader.DATA.get( resource ), blockPos ) ? 0 : 1;
+		return Placing.station( level, StationDataLoader.DATA.get( resource ), blockPos ) ? 0 : 1;
 	}
 }

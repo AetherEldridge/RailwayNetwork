@@ -3,6 +3,9 @@ package studio.mnohrato.railwaynetwork.util;
 import net.minecraft.core.BlockPos;
 import org.jetbrains.annotations.NotNull;
 
+/// This iterator is used to simplify three-layer traversal and
+/// also makes it easier to adjust and add traversal directions for
+/// rotation and mirroring later.
 @SuppressWarnings(
 	value = "unused"
 )
