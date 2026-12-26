@@ -2,89 +2,100 @@ package studio.mnohrato.railwaynetwork.station;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.core.BlockPos;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 
-/// Describes where and with which gauges tracks may be placed in a station.
+/// Describes which track cells of a station can be connected from outside.
 ///
-/// The footprint and per-cell eligibility mask live in the individual
-/// [StationPart]s: their `tracks` field is a 16 by 16 matrix whose characters
-/// are looked up in [#gaugePalette()]. This resource only stores the
-/// station-wide rail plane and the gauge palette, so it stays small no matter
-/// how many chunks the station spans.
+/// Track rules are an interface, not an inventory of every track in the
+/// station. The station's internal track blocks are normal [StationPart] layer
+/// content and are placed together with the station. These rules only list the
+/// track cells on the station boundary, grouped by gauge, together with the
+/// track shape and the route-planning straightness weight.
 ///
-/// All internal tracks are currently assumed to lie in one horizontal plane
-/// identified by [#railY()]. The switches outside the station body and the
-/// main-line exits are generated separately and are not stored here.
-public record StationTrackRules( int railY, Map< Character, List< TrackGauge > > gaugePalette )
+/// A rule file is a JSON object whose keys are [TrackGauge] serialized names:
+///
+/// ```json
+/// {
+///   "standard": [
+///     { "pos": [0, 1, 3], "shape": "xo", "straightness": 0 }
+///   ]
+/// }
+/// ```
+///
+/// A position may occur only once across all gauges. Whether the block at a
+/// position really is a track, and whether its state matches `shape`, is left
+/// to the station designer; the data layer deliberately does not depend on
+/// Create's track classes.
+public record StationTrackRules( Map< TrackGauge, List< StationTrackEndpoint > > endpoints )
 {
-	private record Raw( int railY, Map< String, List< TrackGauge > > gauges )
-	{
-		private static final Codec< Raw > CODEC = RecordCodecBuilder.create( instance -> instance.group(
-			Codec.intRange( 0, Integer.MAX_VALUE ).fieldOf( "rail_y" ).forGetter( Raw::railY ),
-			Codec.unboundedMap( Codec.STRING, TrackGauge.CODEC.listOf( ) ).fieldOf( "gauges" ).forGetter( Raw::gauges )
-		).apply( instance, Raw::new ) );
-	}
+	private static final Codec< Map< String, List< StationTrackEndpoint > > > RAW_CODEC =
+		Codec.unboundedMap( Codec.STRING, StationTrackEndpoint.CODEC.listOf( ) );
 	
-	public static final Codec< StationTrackRules > CODEC = Raw.CODEC.flatXmap( StationTrackRules::fromRaw, rules -> DataResult.success( rules.toRaw( ) ) );
+	public static final Codec< StationTrackRules > CODEC = RAW_CODEC.flatXmap( StationTrackRules::fromRaw, StationTrackRules::toRaw );
 	
 	public StationTrackRules
 	{
-		Map< Character, List< TrackGauge > > copy = new LinkedHashMap<>( );
-		gaugePalette.forEach( ( character, gauges ) -> copy.put( character, List.copyOf( gauges ) ) );
-		gaugePalette = Collections.unmodifiableMap( copy );
+		Map< TrackGauge, List< StationTrackEndpoint > > copy = new LinkedHashMap<>( );
+		endpoints.forEach( ( gauge, list ) -> copy.put( gauge, List.copyOf( list ) ) );
+		endpoints = Collections.unmodifiableMap( copy );
 	}
 	
-	public boolean hasGauge( char character )
+	private static DataResult< StationTrackRules > fromRaw( @NotNull Map< String, List< StationTrackEndpoint > > raw )
 	{
-		return gaugePalette.containsKey( character );
-	}
-	
-	private static DataResult< StationTrackRules > fromRaw( @NotNull Raw raw )
-	{
-		if( raw.gauges( ).isEmpty( ) ) return buildError( "Station track rules must define a gauge palette" );
+		if( raw.isEmpty( ) ) return buildError( "Station track rules must define at least one connectable track endpoint" );
 		
-		Map< Character, List< TrackGauge > > gaugePalette = new LinkedHashMap<>( );
-		for( Map.Entry< String, List< TrackGauge > > entry : raw.gauges( ).entrySet( ) )
+		Map< TrackGauge, List< StationTrackEndpoint > > endpoints = new LinkedHashMap<>( );
+		Set< BlockPos > positions = new HashSet<>( );
+		for( Map.Entry< String, List< StationTrackEndpoint > > entry : raw.entrySet( ) )
 		{
-			DataResult< Character > character = StationPalette.parseCharacter( entry.getKey( ) );
-			if( character.error( ).isPresent( ) ) return buildError( "Invalid station gauge palette key '%s': %s", entry.getKey( ), character.error( ).get( ).message( ) );
+			String gaugeName = entry.getKey( );
+			Optional< TrackGauge > gauge = TrackGauge.byName( gaugeName );
+			if( gauge.isEmpty( ) ) return buildError( "Unknown station track gauge '%s'", gaugeName );
 			
-			char key = character.getOrThrow( false, message -> { } );
-			if( Character.isWhitespace( key ) ) return buildError( "Whitespace cannot be used as a station gauge palette key: '%s'", entry.getKey( ) );
+			List< StationTrackEndpoint > list = entry.getValue( );
+			if( list.isEmpty( ) ) return buildError( "Station track gauge '%s' must list at least one connectable track endpoint", gaugeName );
 			
-			List< TrackGauge > gauges = entry.getValue( );
-			if( gauges.isEmpty( ) ) return buildError( "Station gauge palette entry '%s' must contain at least one gauge", entry.getKey( ) );
-			
-			List< TrackGauge > unique = new ArrayList<>( gauges.size( ) );
-			for( TrackGauge gauge : gauges )
+			List< StationTrackEndpoint > unique = new ArrayList<>( list.size( ) );
+			for( StationTrackEndpoint endpoint : list )
 			{
-				if( unique.contains( gauge ) ) return buildError( "Station gauge palette entry '%s' lists gauge '%s' more than once", entry.getKey( ), gauge.getSerializedName( ) );
-				unique.add( gauge );
+				BlockPos pos = endpoint.pos( );
+				if( !positions.add( pos ) )
+				{
+					return buildError(
+						"Station track rule position (%d, %d, %d) is listed more than once",
+						pos.getX( ),
+						pos.getY( ),
+						pos.getZ( )
+					);
+				}
+				unique.add( endpoint );
 			}
-			gaugePalette.put( key, List.copyOf( unique ) );
+			endpoints.put( gauge.get( ), List.copyOf( unique ) );
 		}
 		
-		return DataResult.success( new StationTrackRules( raw.railY( ), gaugePalette ) );
+		return DataResult.success( new StationTrackRules( endpoints ) );
+	}
+	
+	private static DataResult< Map< String, List< StationTrackEndpoint > > > toRaw( @NotNull StationTrackRules rules )
+	{
+		Map< String, List< StationTrackEndpoint > > raw = new LinkedHashMap<>( );
+		rules.endpoints( ).forEach( ( gauge, list ) -> raw.put( gauge.getSerializedName( ), list ) );
+		return DataResult.success( raw );
 	}
 	
 	@NotNull
 	private static DataResult< StationTrackRules > buildError( String message, Object... objs )
 	{
 		return DataResult.error( ( ) -> message.formatted( objs ) );
-	}
-	
-	@NotNull
-	private Raw toRaw( )
-	{
-		Map< String, List< TrackGauge > > gauges = new LinkedHashMap<>( );
-		for( Map.Entry< Character, List< TrackGauge > > entry : gaugePalette.entrySet( ) ) gauges.put( String.valueOf( entry.getKey( ) ), entry.getValue( ) );
-		return new Raw( railY, gauges );
 	}
 }

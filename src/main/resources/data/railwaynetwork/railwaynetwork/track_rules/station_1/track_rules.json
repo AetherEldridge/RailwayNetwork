@@ -1,8 +1,112 @@
 {
-  "rail_y": 1,
-  "gauges": {
-    "S": [
-      "standard"
-    ]
-  }
+  "standard": [
+    {
+      "pos": [
+        0,
+        1,
+        35
+      ],
+      "shape": "xo",
+      "straightness": 0
+    },
+    {
+      "pos": [
+        0,
+        1,
+        50
+      ],
+      "shape": "xo",
+      "straightness": 0
+    },
+    {
+      "pos": [
+        0,
+        1,
+        56
+      ],
+      "shape": "xo",
+      "straightness": 0
+    },
+    {
+      "pos": [
+        0,
+        1,
+        61
+      ],
+      "shape": "xo",
+      "straightness": 0
+    },
+    {
+      "pos": [
+        0,
+        1,
+        67
+      ],
+      "shape": "xo",
+      "straightness": 0
+    },
+    {
+      "pos": [
+        0,
+        1,
+        82
+      ],
+      "shape": "xo",
+      "straightness": 0
+    },
+    {
+      "pos": [
+        255,
+        1,
+        35
+      ],
+      "shape": "xo",
+      "straightness": 0
+    },
+    {
+      "pos": [
+        255,
+        1,
+        50
+      ],
+      "shape": "xo",
+      "straightness": 0
+    },
+    {
+      "pos": [
+        255,
+        1,
+        56
+      ],
+      "shape": "xo",
+      "straightness": 0
+    },
+    {
+      "pos": [
+        255,
+        1,
+        61
+      ],
+      "shape": "xo",
+      "straightness": 0
+    },
+    {
+      "pos": [
+        255,
+        1,
+        67
+      ],
+      "shape": "xo",
+      "straightness": 0
+    },
+    {
+      "pos": [
+        255,
+        1,
+        82
+      ],
+      "shape": "xo",
+      "straightness": 0
+    }
+  ]
 }

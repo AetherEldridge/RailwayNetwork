@@ -30,14 +30,14 @@ import java.util.stream.Stream;
 /// contains 16 characters. The meaning of a character is defined by the
 /// station palette.
 ///
-/// Track blocks are deliberately not part of `layers`. The optional `tracks`
-/// field is a 16 by 16 matrix indexed `[z][x]` whose non-blank characters are
-/// looked up in the station's [StationTrackRules]. A part without tracks may
-/// omit the field entirely.
+/// Track blocks are ordinary layer characters. They are stored and placed with
+/// the rest of the station, so the station data alone is enough to reproduce
+/// its internal track layout. [StationTrackRules] only describes the track
+/// cells on the outside of the station that another railway may connect to.
 ///
 /// `nbts` maps part-local `(x, y, z)` positions to block-entity NBT. The
-/// coordinates use the same origin as `layers` and `tracks`, so `x` and `z`
-/// are in `[0, 16)` and `y` is in `[0, height)`. In JSON the map keys are
+/// coordinates use the same origin as `layers`, so `x` and `z` are in
+/// `[0, 16)` and `y` is in `[0, height)`. In JSON the map keys are
 /// written as `"x,y,z"` and the values are SNBT strings. SNBT is used instead
 /// of the structured `CompoundTag` codec because JSON cannot preserve every
 /// NBT numeric and array tag type.
@@ -47,7 +47,7 @@ import java.util.stream.Stream;
 /// `minecraft:barrier`. They are ordinary palette characters here; the
 /// placement layer can recognise those block states and treat them as
 /// reserved cells.
-public record StationPart( List< List< String > > layers, Map< BlockPos, CompoundTag > nbts, List< String > tracks )
+public record StationPart( List< List< String > > layers, Map< BlockPos, CompoundTag > nbts )
 {
 	private static final Codec< BlockPos > POSITION_CODEC = Codec.STRING.comapFlatMap( StationPart::parsePosition, StationPart::formatPosition );
 	
@@ -55,12 +55,11 @@ public record StationPart( List< List< String > > layers, Map< BlockPos, Compoun
 	
 	private static final Codec< Map< BlockPos, CompoundTag > > NBT_MAP_CODEC = Codec.unboundedMap( POSITION_CODEC, SNBT_CODEC );
 	
-	private record Raw( List< List< String > > layers, Map< BlockPos, CompoundTag > nbts, List< String > tracks )
+	private record Raw( List< List< String > > layers, Map< BlockPos, CompoundTag > nbts )
 	{
 		private static final Codec< Raw > CODEC = RecordCodecBuilder.create( instance -> instance.group(
 			Codec.list( Codec.list( Codec.STRING ) ).fieldOf( "layers" ).forGetter( Raw::layers ),
-			strictOptionalField( "nbts", NBT_MAP_CODEC, Map.of( ) ).forGetter( Raw::nbts ),
-			strictOptionalField( "tracks", Codec.list( Codec.STRING ), List.of( ) ).forGetter( Raw::tracks )
+			strictOptionalField( "nbts", NBT_MAP_CODEC, Map.of( ) ).forGetter( Raw::nbts )
 		).apply( instance, Raw::new ) );
 	}
 	
@@ -72,18 +71,17 @@ public record StationPart( List< List< String > > layers, Map< BlockPos, Compoun
 		for( List< String > layer : layers ) copiedLayers.add( List.copyOf( layer ) );
 		layers = List.copyOf( copiedLayers );
 		nbts = Collections.unmodifiableMap( new LinkedHashMap<>( nbts ) );
-		tracks = List.copyOf( tracks );
 	}
 	
 	private static DataResult< StationPart > fromRaw( @NotNull Raw raw )
 	{
-		return new StationPart( raw.layers( ), raw.nbts( ), raw.tracks( ) ).validate( );
+		return new StationPart( raw.layers( ), raw.nbts( ) ).validate( );
 	}
 	
 	@NotNull
 	private Raw toRaw( )
 	{
-		return new Raw( layers, nbts, tracks );
+		return new Raw( layers, nbts );
 	}
 	
 	@NotNull
@@ -166,21 +164,7 @@ public record StationPart( List< List< String > > layers, Map< BlockPos, Compoun
 		return layers.get( y ).get( z ).charAt( x );
 	}
 	
-	/// @return the track mask character at part-local `(x, z)`, or `' '` if
-	/// the part has no tracks or the coordinates are outside the part
-	public char trackAt( int x, int z )
-	{
-		if( tracks.isEmpty( ) || x < 0 || x >= StationLayout.CHUNK_SIZE || z < 0 || z >= StationLayout.CHUNK_SIZE ) return StationPalette.EMPTY;
-		return tracks.get( z ).charAt( x );
-	}
-	
-	public boolean hasTracks( )
-	{
-		return !tracks.isEmpty( );
-	}
-	
-	/// Checks the geometry of this chunk part without resolving the palette or
-	/// track rules.
+	/// Checks the geometry of this chunk part without resolving the palette.
 	public DataResult< StationPart > validate( )
 	{
 		if( layers.isEmpty( ) ) return DataResult.error( ( ) -> "Station part must contain at least one layer" );
@@ -201,24 +185,6 @@ public record StationPart( List< List< String > > layers, Map< BlockPos, Compoun
 						z,
 						y,
 						layer.get( z ).length( ),
-						StationLayout.CHUNK_SIZE
-					);
-					return DataResult.error( ( ) -> message );
-				}
-			}
-		}
-		
-		if( !tracks.isEmpty( ) )
-		{
-			if( tracks.size( ) != StationLayout.CHUNK_SIZE )
-				return DataResult.error( ( ) -> "Station part track mask has %d rows; expected %d".formatted( tracks.size( ), StationLayout.CHUNK_SIZE ) );
-			for( int z = 0; z < tracks.size( ); z++ )
-			{
-				if( tracks.get( z ).length( ) != StationLayout.CHUNK_SIZE )
-				{
-					String message = "Station part track row %d has %d characters; expected %d".formatted(
-						z,
-						tracks.get( z ).length( ),
 						StationLayout.CHUNK_SIZE
 					);
 					return DataResult.error( ( ) -> message );

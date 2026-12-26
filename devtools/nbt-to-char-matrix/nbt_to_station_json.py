@@ -4,7 +4,7 @@ Convert a Minecraft structure NBT file into a chunk-puzzle station template.
 
 The station is split into 16x16 chunk parts, mirroring the LostCities
 multi-building approach: the station layout references a grid of parts and
-each part contains only its own blocks and track mask. The generated files
+each part contains only its own blocks, including its track blocks. The generated files
 mirror the subtree below ``data/<namespace>/railwaynetwork/``:
 
     stations/<station_id>.json
@@ -26,10 +26,14 @@ or Z size is not a multiple of 16, the incomplete edge chunk is completed with
 generated JSON; the placement layer treats that block state as a reserved cell.
 If both X and Z already are multiples of 16, no padding is added.
 
-Track blocks are removed from the part layers and written to each part's
-``tracks`` mask. The station track rules only store ``rail_y`` and the gauge
-palette. The converter is intentionally deterministic: palette characters are
-assigned in sorted block-state order.
+Track blocks stay in the part layers and are placed together with the rest of
+the station. The station track rules are an outside-facing interface: they list
+only the track cells that touch the +X, -X, +Z or -Z edge of the original
+structure bounding box, grouped by gauge. Every endpoint stores its
+station-local position, the track block's ``shape`` property and a
+``straightness`` weight, which is currently always ``0``. The converter is
+intentionally deterministic: palette characters are assigned in sorted
+block-state order.
 
 Block-entity NBT is written to each part's optional ``nbts`` object. Its keys
 are part-local positions in ``x,y,z`` form (relative to the chunk part's
@@ -70,9 +74,7 @@ AIR_BLOCK_NAMES = frozenset(
 )
 DEFAULT_PADDING_BLOCK = "minecraft:structure_void"
 
-GAUGE_CHARS = {
-	"wide": "W", "standard": "S", "narrow": "N",
-}
+GAUGE_NAMES = ("wide", "standard", "narrow", "monorail")
 
 DEFAULT_NAMESPACE = "railwaynetwork"
 DEFAULT_NOOP_BLOCKS = ("minecraft:barrier", "minecraft:structure_void")
@@ -172,10 +174,10 @@ def parse_track_blocks( values: Iterable[ str ] ) -> dict[ str, str ]:
 		gauge = gauge.strip( )
 		if not block_name:
 			raise ConversionError( f"Invalid --track-block value {value!r}" )
-		if gauge not in GAUGE_CHARS:
+		if gauge not in GAUGE_NAMES:
 			raise ConversionError(
 				f"Unknown gauge {gauge!r} for {block_name!r}; "
-				f"expected one of {', '.join( GAUGE_CHARS )}"
+				f"expected one of {', '.join( GAUGE_NAMES )}"
 			)
 		if block_name in mapping and mapping[ block_name ] != gauge:
 			raise ConversionError(
@@ -229,7 +231,7 @@ def convert_structure(
 	normal_cells: list[ tuple[ int, int, int, str ] ] = [ ]
 	explicit_air_cells: list[ tuple[ int, int, int ] ] = [ ]
 	noop_cells: list[ tuple[ int, int, int ] ] = [ ]
-	track_cells: list[ tuple[ int, int, int, str ] ] = [ ]
+	track_cells: list[ tuple[ int, int, int, str, str ] ] = [ ]
 	normal_states: set[ str ] = set( )
 	noop_counts: Counter[ str ] = Counter( )
 	block_entity_counts: Counter[ str ] = Counter( )
@@ -259,6 +261,7 @@ def convert_structure(
 
 		block_name = palette_names[ state_index ]
 		state = palette_states[ state_index ]
+		properties = palette_entries[ state_index ].get( "Properties" )
 		has_nbt = "nbt" in block
 		if has_nbt:
 			block_entity_counts[ block_name ] += 1
@@ -270,10 +273,17 @@ def convert_structure(
 			nbt_cells.append( (x, y, z, nbtlib.serialize_tag( nbt_tag, compact=True )) )
 
 		if block_name in track_blocks:
-			track_cells.append( (x, y, z, block_name) )
+			shape = None if properties is None else properties.get( "shape" )
+			if shape is None or not str( shape ).strip( ):
+				raise ConversionError(
+					f"Track block {block_name!r} at {position} has no 'shape' property, "
+					"which the station track rules need for an endpoint"
+				)
+			track_cells.append( (x, y, z, block_name, str( shape )) )
 			if has_nbt:
 				track_block_entity_count += 1
-		elif block_name in noop_blocks:
+		
+		if block_name in noop_blocks:
 			noop_cells.append( (x, y, z) )
 			noop_counts[ block_name ] += 1
 		elif block_name in AIR_BLOCK_NAMES:
@@ -285,19 +295,23 @@ def convert_structure(
 	if not track_cells:
 		raise ConversionError(
 			"No track blocks were found. The station track rules format requires "
-			"at least one track cell."
+			"at least one connectable track endpoint."
 		)
-
-	track_ys = sorted( { y for x, y, z, name in track_cells } )
-	if len( track_ys ) != 1:
+	
+	# Only track cells on the original NBT bounding box can be reached from
+	# outside the station. Interior tracks stay in the part layers.
+	interface_cells = [
+		cell for cell in track_cells
+		if cell[ 0 ] in (0, width - 1) or cell[ 2 ] in (0, depth - 1)
+	]
+	if not interface_cells:
 		raise ConversionError(
-			"Track blocks were found at multiple Y levels "
-			f"{track_ys}. The current StationTrackRules format only supports one rail_y."
+			"No track blocks touch the +X, -X, +Z or -Z edge of the structure "
+			"bounding box. The station track rules format requires at least one "
+			"connectable track endpoint."
 		)
-	rail_y = track_ys[ 0 ]
-
-	used_gauges = sorted( { track_blocks[ name ] for x, y, z, name in track_cells } )
-	gauge_chars = { gauge: GAUGE_CHARS[ gauge ] for gauge in used_gauges }
+	
+	used_gauges = sorted( { track_blocks[ cell[ 3 ] ] for cell in track_cells } )
 
 	padding_is_air = padding_used and padding_block in AIR_BLOCK_NAMES
 	include_air = empty_mode == "air" or noop_mode == "air" or bool( explicit_air_cells ) or padding_is_air
@@ -355,19 +369,6 @@ def convert_structure(
 		grid[ y ][ z ][ x ] = AIR_CHAR
 	for x, y, z, state in normal_cells:
 		grid[ y ][ z ][ x ] = state_to_char[ state ]
-	for x, y, z, name in track_cells:
-		grid[ y ][ z ][ x ] = AIR_CHAR if empty_mode == "air" else " "
-
-	track_rows_by_part: dict[ tuple[ int, int ], list[ list[ str ] ] ] = { }
-	for x, y, z, name in track_cells:
-		if y != rail_y:
-			raise ConversionError( f"Internal error: track at unexpected Y {y}" )
-		part_key = (x // CHUNK_SIZE, z // CHUNK_SIZE)
-		rows = track_rows_by_part.get( part_key )
-		if rows is None:
-			rows = [ [ " " ] * CHUNK_SIZE for _ in range( CHUNK_SIZE ) ]
-			track_rows_by_part[ part_key ] = rows
-		rows[ z % CHUNK_SIZE ][ x % CHUNK_SIZE ] = gauge_chars[ track_blocks[ name ] ]
 
 	nbt_entries_by_part: dict[ tuple[ int, int ], list[ tuple[ int, int, int, str ] ] ] = { }
 	for x, y, z, snbt in nbt_cells:
@@ -385,9 +386,6 @@ def convert_structure(
 					rows.append( "".join( grid[ y ][ global_z ][ chunk_x * CHUNK_SIZE: (chunk_x + 1) * CHUNK_SIZE ] ) )
 				layers.append( rows )
 			part_document: dict[ str, Any ] = { "layers": layers }
-			track_rows = track_rows_by_part.get( (chunk_x, chunk_z) )
-			if track_rows is not None:
-				part_document[ "tracks" ] = [ "".join( row ) for row in track_rows ]
 			nbt_entries = nbt_entries_by_part.get( (chunk_x, chunk_z) )
 			if nbt_entries is not None:
 				part_document[ "nbts" ] = {
@@ -407,8 +405,13 @@ def convert_structure(
 		"height": height,
 		"parts": [ [ f"{namespace}:{station_id}/{chunk_x}_{chunk_z}" for chunk_z in range( chunk_count_z ) ] for chunk_x in range( chunk_count_x ) ],
 	}
+	interface_by_gauge: dict[ str, list[ dict[ str, Any ] ] ] = { }
+	for x, y, z, name, shape in interface_cells:
+		gauge = track_blocks[ name ]
+		interface_by_gauge.setdefault( gauge, [ ] ).append( { "pos": [ x, y, z ], "shape": shape, "straightness": 0 } )
 	track_rules_document = {
-		"rail_y": rail_y, "gauges": { gauge_chars[ gauge ]: [ gauge ] for gauge in used_gauges },
+		gauge: sorted( entries, key=lambda entry: tuple( entry[ "pos" ] ) )
+		for gauge, entries in sorted( interface_by_gauge.items( ) )
 	}
 
 	padding_cells = height * (width_padded * depth_padded - width * depth)
@@ -433,11 +436,10 @@ def convert_structure(
 		"padding_z": depth_padded - depth,
 		"padding_cells": padding_cells,
 		"padding_block": padding_block if padding_used else None,
-		"rail_y": rail_y,
 		"track_count": len( track_cells ),
-		"track_ys": track_ys,
-		"track_lanes": len( { z for x, y, z, name in track_cells } ),
+		"interface_count": len( interface_cells ),
 		"used_gauges": used_gauges,
+		"interface_gauges": sorted( interface_by_gauge ),
 		"block_entity_counts": block_entity_counts,
 		"track_block_entity_count": track_block_entity_count,
 		"nbt_cell_count": len( nbt_cells ),
@@ -468,12 +470,34 @@ def validate_documents(
 		if any( not isinstance( weight, int ) or weight <= 0 for weight in alternatives.values( ) ):
 			raise ConversionError( f"Generated palette entry {character!r} has an invalid weight" )
 
-	gauges = track_rules_document.get( "gauges" )
-	rail_y = track_rules_document.get( "rail_y" )
-	if not isinstance( gauges, dict ) or not gauges:
-		raise ConversionError( "Generated track rules have no gauge palette" )
-	if not isinstance( rail_y, int ) or not 0 <= rail_y < expected_height:
-		raise ConversionError( f"Generated rail_y {rail_y!r} is outside layout height" )
+	if not isinstance( track_rules_document, dict ) or not track_rules_document:
+		raise ConversionError( "Generated track rules must define at least one connectable track endpoint" )
+	
+	interface_positions: set[ tuple[ int, int, int ] ] = set( )
+	for gauge, entries in track_rules_document.items( ):
+		if gauge not in GAUGE_NAMES:
+			raise ConversionError( f"Generated track rules use unknown gauge {gauge!r}" )
+		if not isinstance( entries, list ) or not entries:
+			raise ConversionError( f"Generated track gauge {gauge!r} has no connectable endpoints" )
+		for entry in entries:
+			if not isinstance( entry, dict ):
+				raise ConversionError( f"Generated track endpoint for gauge {gauge!r} is not an object" )
+			pos = entry.get( "pos" )
+			if not isinstance( pos, list ) or len( pos ) != 3 or any( not isinstance( value, int ) or isinstance( value, bool ) for value in pos ):
+				raise ConversionError( f"Generated track endpoint for gauge {gauge!r} has an invalid pos {pos!r}" )
+			x, y, z = pos
+			if not (0 <= x < expected_width and 0 <= y < expected_height and 0 <= z < expected_depth):
+				raise ConversionError( f"Generated track endpoint {pos!r} is outside the station footprint" )
+			position = (x, y, z)
+			if position in interface_positions:
+				raise ConversionError( f"Generated track endpoint {pos!r} is listed more than once" )
+			interface_positions.add( position )
+			shape = entry.get( "shape" )
+			if not isinstance( shape, str ) or not shape.strip( ):
+				raise ConversionError( f"Generated track endpoint {pos!r} has an invalid shape {shape!r}" )
+			straightness = entry.get( "straightness" )
+			if not isinstance( straightness, int ) or isinstance( straightness, bool ) or straightness < 0:
+				raise ConversionError( f"Generated track endpoint {pos!r} has an invalid straightness {straightness!r}" )
 
 	if expected_width % CHUNK_SIZE != 0 or expected_depth % CHUNK_SIZE != 0:
 		raise ConversionError(
@@ -489,7 +513,6 @@ def validate_documents(
 	if not isinstance( parts_grid, list ) or len( parts_grid ) != expected_dimx:
 		raise ConversionError( "Generated layout has the wrong part grid" )
 
-	has_track = False
 	for chunk_x, column in enumerate( parts_grid ):
 		if not isinstance( column, list ) or len( column ) != expected_dimz:
 			raise ConversionError( f"Generated layout part column {chunk_x} has the wrong size" )
@@ -515,22 +538,6 @@ def validate_documents(
 								f"Generated part {part_id!r} uses unknown character {character!r} at {(x, y, z)}"
 							)
 
-			tracks = part_document.get( "tracks" )
-			if tracks is not None:
-				if not isinstance( tracks, list ) or len( tracks ) != CHUNK_SIZE:
-					raise ConversionError( f"Generated part {part_id!r} has the wrong track mask size" )
-				for z, row in enumerate( tracks ):
-					if not isinstance( row, str ) or len( row ) != CHUNK_SIZE:
-						raise ConversionError( f"Generated part {part_id!r} track row {z} has the wrong width" )
-					for x, character in enumerate( row ):
-						if character == " ":
-							continue
-						if character not in gauges:
-							raise ConversionError(
-								f"Generated part {part_id!r} uses unknown gauge character {character!r} at {(x, z)}"
-							)
-						has_track = True
-			
 			nbts = part_document.get( "nbts" )
 			if nbts is not None:
 				if not isinstance( nbts, dict ):
@@ -558,8 +565,13 @@ def validate_documents(
 							f"Generated part {part_id!r} has invalid SNBT at {key!r}: {exception}"
 						) from exception
 
-	if not has_track:
-		raise ConversionError( "Generated parts contain no track cells" )
+	for x, y, z in interface_positions:
+		part_document = part_documents.get( (x // CHUNK_SIZE, z // CHUNK_SIZE) )
+		if part_document is None:
+			raise ConversionError( f"No generated part contains track endpoint {(x, y, z)}" )
+		character = part_document[ "layers" ][ y ][ z % CHUNK_SIZE ][ x % CHUNK_SIZE ]
+		if character == " ":
+			raise ConversionError( f"Generated track endpoint {(x, y, z)} points at an empty layer cell" )
 
 
 def write_json( path: Path, document: dict[ str, Any ] ) -> None:
@@ -592,7 +604,10 @@ def parse_arguments( argv: list[ str ] | None ) -> argparse.Namespace:
 		"--noop-block", action="append", default=None, metavar="BLOCK", help=("Block name treated as a no-op marker; may be repeated. "
 		                                                                      "Defaults to minecraft:barrier and minecraft:structure_void"), )
 	parser.add_argument(
-		"--track-block", action="append", default=None, metavar="BLOCK[=GAUGE]", help=("Track block name and its gauge (wide/standard/narrow); may be repeated. "
+		"--track-block", action="append", default=None, metavar="BLOCK[=GAUGE]", help=("Track block name and its gauge (wide/standard/narrow/monorail); may be repeated. "
+		                                                                               "Track blocks stay in the part layers; the list is used to find the "
+		                                                                               "connectable endpoints on the NBT bounding box. When given, this "
+		                                                                               "list replaces the default; include every track block name. "
 		                                                                               "Default: create:track=standard"), )
 	parser.add_argument(
 		"--padding-block", default=DEFAULT_PADDING_BLOCK, metavar="BLOCK", help=("Block used to fill the unused cells of an incomplete edge chunk. "
@@ -616,6 +631,11 @@ def main( argv: list[ str ] | None = None ) -> int:
 		track_blocks = parse_track_blocks(
 			arguments.track_block if arguments.track_block is not None else DEFAULT_TRACK_BLOCKS
 		)
+		track_and_noop_overlap = sorted( set( track_blocks ) & noop_blocks )
+		if track_and_noop_overlap:
+			raise ConversionError(
+				f"Blocks cannot be both track and no-op markers: {', '.join( track_and_noop_overlap )}"
+			)
 		padding_block = validate_padding_block( arguments.padding_block, track_blocks )
 
 		result = convert_structure(
@@ -660,9 +680,10 @@ def main( argv: list[ str ] | None = None ) -> int:
 			f"{result[ 'padding_block' ]}"
 		)
 	print(
-		f"Tracks: {result[ 'track_count' ]} blocks, rail_y={result[ 'rail_y' ]}, "
-		f"{result[ 'track_lanes' ]} distinct Z lines, gauges="
-		f"{', '.join( result[ 'used_gauges' ] )}"
+		f"Tracks: {result[ 'track_count' ]} blocks, "
+		f"{result[ 'interface_count' ]} connectable endpoints; "
+		f"interface gauges={', '.join( result[ 'interface_gauges' ] )}; "
+		f"all track gauges={', '.join( result[ 'used_gauges' ] )}"
 	)
 	print(
 		f"Layout: {result[ 'normal_state_count' ]} block states, "

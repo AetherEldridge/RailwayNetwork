@@ -22,204 +22,207 @@
       "create:light_gray_seat[waterlogged=false]": 1
     },
     "6": {
-      "create:track_station[assembling=false,waterlogged=false]": 1
+      "create:track[shape=xo,turn=false,waterlogged=false]": 1
     },
     "7": {
-      "createrailwaysnavigator:advanced_display_block[down=false,facing=east,side=front,up=false]": 1
+      "create:track_station[assembling=false,waterlogged=false]": 1
     },
     "8": {
-      "createrailwaysnavigator:advanced_display_block[down=false,facing=north,side=front,up=false]": 1
+      "createrailwaysnavigator:advanced_display_block[down=false,facing=east,side=front,up=false]": 1
     },
     "9": {
-      "createrailwaysnavigator:advanced_display_block[down=false,facing=north,side=front,up=true]": 1
+      "createrailwaysnavigator:advanced_display_block[down=false,facing=north,side=front,up=false]": 1
     },
     "A": {
-      "createrailwaysnavigator:advanced_display_block[down=false,facing=south,side=front,up=false]": 1
+      "createrailwaysnavigator:advanced_display_block[down=false,facing=north,side=front,up=true]": 1
     },
     "B": {
-      "createrailwaysnavigator:advanced_display_block[down=false,facing=west,side=front,up=false]": 1
+      "createrailwaysnavigator:advanced_display_block[down=false,facing=south,side=front,up=false]": 1
     },
     "C": {
-      "createrailwaysnavigator:advanced_display_block[down=true,facing=north,side=front,up=false]": 1
+      "createrailwaysnavigator:advanced_display_block[down=false,facing=west,side=front,up=false]": 1
     },
     "D": {
-      "createrailwaysnavigator:advanced_display_block[down=true,facing=north,side=front,up=true]": 1
+      "createrailwaysnavigator:advanced_display_block[down=true,facing=north,side=front,up=false]": 1
     },
     "E": {
-      "minecraft:andesite_wall[east=low,north=low,south=none,up=true,waterlogged=false,west=low]": 1
+      "createrailwaysnavigator:advanced_display_block[down=true,facing=north,side=front,up=true]": 1
     },
     "F": {
-      "minecraft:andesite_wall[east=low,north=low,south=none,up=true,waterlogged=false,west=none]": 1
+      "minecraft:andesite_wall[east=low,north=low,south=none,up=true,waterlogged=false,west=low]": 1
     },
     "G": {
-      "minecraft:andesite_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=none]": 1
+      "minecraft:andesite_wall[east=low,north=low,south=none,up=true,waterlogged=false,west=none]": 1
     },
     "H": {
-      "minecraft:andesite_wall[east=low,north=none,south=none,up=false,waterlogged=false,west=low]": 1
+      "minecraft:andesite_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=none]": 1
     },
     "I": {
-      "minecraft:andesite_wall[east=low,north=none,south=none,up=true,waterlogged=false,west=none]": 1
+      "minecraft:andesite_wall[east=low,north=none,south=none,up=false,waterlogged=false,west=low]": 1
     },
     "J": {
-      "minecraft:andesite_wall[east=low,north=none,south=tall,up=true,waterlogged=false,west=none]": 1
+      "minecraft:andesite_wall[east=low,north=none,south=none,up=true,waterlogged=false,west=none]": 1
     },
     "K": {
-      "minecraft:andesite_wall[east=low,north=tall,south=none,up=true,waterlogged=false,west=tall]": 1
+      "minecraft:andesite_wall[east=low,north=none,south=tall,up=true,waterlogged=false,west=none]": 1
     },
     "L": {
-      "minecraft:andesite_wall[east=none,north=low,south=low,up=false,waterlogged=false,west=none]": 1
+      "minecraft:andesite_wall[east=low,north=tall,south=none,up=true,waterlogged=false,west=tall]": 1
     },
     "M": {
-      "minecraft:andesite_wall[east=none,north=low,south=low,up=true,waterlogged=false,west=none]": 1
+      "minecraft:andesite_wall[east=none,north=low,south=low,up=false,waterlogged=false,west=none]": 1
     },
     "N": {
-      "minecraft:andesite_wall[east=none,north=low,south=none,up=true,waterlogged=false,west=low]": 1
+      "minecraft:andesite_wall[east=none,north=low,south=low,up=true,waterlogged=false,west=none]": 1
     },
     "O": {
-      "minecraft:andesite_wall[east=none,north=low,south=none,up=true,waterlogged=false,west=none]": 1
+      "minecraft:andesite_wall[east=none,north=low,south=none,up=true,waterlogged=false,west=low]": 1
     },
     "P": {
-      "minecraft:andesite_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=low]": 1
+      "minecraft:andesite_wall[east=none,north=low,south=none,up=true,waterlogged=false,west=none]": 1
     },
     "Q": {
-      "minecraft:andesite_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none]": 1
+      "minecraft:andesite_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=low]": 1
     },
     "R": {
-      "minecraft:andesite_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low]": 1
+      "minecraft:andesite_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none]": 1
     },
     "S": {
-      "minecraft:andesite_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none]": 1
+      "minecraft:andesite_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low]": 1
     },
     "T": {
-      "minecraft:andesite_wall[east=none,north=none,south=tall,up=true,waterlogged=false,west=low]": 1
+      "minecraft:andesite_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none]": 1
     },
     "U": {
-      "minecraft:andesite_wall[east=none,north=none,south=tall,up=true,waterlogged=false,west=none]": 1
+      "minecraft:andesite_wall[east=none,north=none,south=tall,up=true,waterlogged=false,west=low]": 1
     },
     "V": {
-      "minecraft:andesite_wall[east=none,north=none,south=tall,up=true,waterlogged=false,west=tall]": 1
+      "minecraft:andesite_wall[east=none,north=none,south=tall,up=true,waterlogged=false,west=none]": 1
     },
     "W": {
-      "minecraft:andesite_wall[east=none,north=tall,south=none,up=true,waterlogged=false,west=none]": 1
+      "minecraft:andesite_wall[east=none,north=none,south=tall,up=true,waterlogged=false,west=tall]": 1
     },
     "X": {
-      "minecraft:andesite_wall[east=none,north=tall,south=none,up=true,waterlogged=false,west=tall]": 1
+      "minecraft:andesite_wall[east=none,north=tall,south=none,up=true,waterlogged=false,west=none]": 1
     },
     "Y": {
-      "minecraft:andesite_wall[east=none,north=tall,south=tall,up=true,waterlogged=false,west=tall]": 1
+      "minecraft:andesite_wall[east=none,north=tall,south=none,up=true,waterlogged=false,west=tall]": 1
     },
     "Z": {
-      "minecraft:andesite_wall[east=tall,north=none,south=tall,up=true,waterlogged=false,west=none]": 1
+      "minecraft:andesite_wall[east=none,north=tall,south=tall,up=true,waterlogged=false,west=tall]": 1
     },
     "a": {
-      "minecraft:andesite_wall[east=tall,north=none,south=tall,up=true,waterlogged=false,west=tall]": 1
+      "minecraft:andesite_wall[east=tall,north=none,south=tall,up=true,waterlogged=false,west=none]": 1
     },
     "b": {
-      "minecraft:andesite_wall[east=tall,north=tall,south=none,up=true,waterlogged=false,west=low]": 1
+      "minecraft:andesite_wall[east=tall,north=none,south=tall,up=true,waterlogged=false,west=tall]": 1
     },
     "c": {
-      "minecraft:andesite_wall[east=tall,north=tall,south=none,up=true,waterlogged=false,west=none]": 1
+      "minecraft:andesite_wall[east=tall,north=tall,south=none,up=true,waterlogged=false,west=low]": 1
     },
     "d": {
-      "minecraft:andesite_wall[east=tall,north=tall,south=none,up=true,waterlogged=false,west=tall]": 1
+      "minecraft:andesite_wall[east=tall,north=tall,south=none,up=true,waterlogged=false,west=none]": 1
     },
     "e": {
-      "minecraft:andesite_wall[east=tall,north=tall,south=tall,up=true,waterlogged=false,west=none]": 1
+      "minecraft:andesite_wall[east=tall,north=tall,south=none,up=true,waterlogged=false,west=tall]": 1
     },
     "f": {
-      "minecraft:dirt": 1
+      "minecraft:andesite_wall[east=tall,north=tall,south=tall,up=true,waterlogged=false,west=none]": 1
     },
     "g": {
-      "minecraft:glowstone": 1
+      "minecraft:dirt": 1
     },
     "h": {
-      "minecraft:gravel": 1
+      "minecraft:glowstone": 1
     },
     "i": {
-      "minecraft:iron_bars[east=false,north=false,south=false,waterlogged=false,west=true]": 1
+      "minecraft:gravel": 1
     },
     "j": {
-      "minecraft:iron_bars[east=false,north=false,south=true,waterlogged=false,west=false]": 1
+      "minecraft:iron_bars[east=false,north=false,south=false,waterlogged=false,west=true]": 1
     },
     "k": {
-      "minecraft:iron_bars[east=false,north=true,south=false,waterlogged=false,west=false]": 1
+      "minecraft:iron_bars[east=false,north=false,south=true,waterlogged=false,west=false]": 1
     },
     "l": {
-      "minecraft:iron_bars[east=false,north=true,south=true,waterlogged=false,west=false]": 1
+      "minecraft:iron_bars[east=false,north=true,south=false,waterlogged=false,west=false]": 1
     },
     "m": {
-      "minecraft:iron_bars[east=true,north=false,south=false,waterlogged=false,west=false]": 1
+      "minecraft:iron_bars[east=false,north=true,south=true,waterlogged=false,west=false]": 1
     },
     "n": {
-      "minecraft:iron_bars[east=true,north=false,south=false,waterlogged=false,west=true]": 1
+      "minecraft:iron_bars[east=true,north=false,south=false,waterlogged=false,west=false]": 1
     },
     "o": {
-      "minecraft:polished_andesite": 1
+      "minecraft:iron_bars[east=true,north=false,south=false,waterlogged=false,west=true]": 1
     },
     "p": {
-      "minecraft:polished_andesite_slab[type=bottom,waterlogged=false]": 1
+      "minecraft:polished_andesite": 1
     },
     "q": {
-      "minecraft:polished_andesite_slab[type=top,waterlogged=false]": 1
+      "minecraft:polished_andesite_slab[type=bottom,waterlogged=false]": 1
     },
     "r": {
-      "minecraft:polished_andesite_stairs[facing=east,half=bottom,shape=inner_left,waterlogged=false]": 1
+      "minecraft:polished_andesite_slab[type=top,waterlogged=false]": 1
     },
     "s": {
-      "minecraft:polished_andesite_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]": 1
+      "minecraft:polished_andesite_stairs[facing=east,half=bottom,shape=inner_left,waterlogged=false]": 1
     },
     "t": {
-      "minecraft:polished_andesite_stairs[facing=east,half=top,shape=straight,waterlogged=false]": 1
+      "minecraft:polished_andesite_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]": 1
     },
     "u": {
-      "minecraft:polished_andesite_stairs[facing=north,half=bottom,shape=inner_left,waterlogged=false]": 1
+      "minecraft:polished_andesite_stairs[facing=east,half=top,shape=straight,waterlogged=false]": 1
     },
     "v": {
-      "minecraft:polished_andesite_stairs[facing=north,half=bottom,shape=inner_right,waterlogged=false]": 1
+      "minecraft:polished_andesite_stairs[facing=north,half=bottom,shape=inner_left,waterlogged=false]": 1
     },
     "w": {
-      "minecraft:polished_andesite_stairs[facing=north,half=bottom,shape=straight,waterlogged=false]": 1
+      "minecraft:polished_andesite_stairs[facing=north,half=bottom,shape=inner_right,waterlogged=false]": 1
     },
     "x": {
-      "minecraft:polished_andesite_stairs[facing=north,half=top,shape=straight,waterlogged=false]": 1
+      "minecraft:polished_andesite_stairs[facing=north,half=bottom,shape=straight,waterlogged=false]": 1
     },
     "y": {
-      "minecraft:polished_andesite_stairs[facing=south,half=bottom,shape=inner_left,waterlogged=false]": 1
+      "minecraft:polished_andesite_stairs[facing=north,half=top,shape=straight,waterlogged=false]": 1
     },
     "z": {
-      "minecraft:polished_andesite_stairs[facing=south,half=bottom,shape=inner_right,waterlogged=false]": 1
+      "minecraft:polished_andesite_stairs[facing=south,half=bottom,shape=inner_left,waterlogged=false]": 1
     },
     "!": {
-      "minecraft:polished_andesite_stairs[facing=south,half=bottom,shape=straight,waterlogged=false]": 1
+      "minecraft:polished_andesite_stairs[facing=south,half=bottom,shape=inner_right,waterlogged=false]": 1
     },
     "#": {
-      "minecraft:polished_andesite_stairs[facing=south,half=top,shape=straight,waterlogged=false]": 1
+      "minecraft:polished_andesite_stairs[facing=south,half=bottom,shape=straight,waterlogged=false]": 1
     },
     "$": {
-      "minecraft:polished_andesite_stairs[facing=west,half=bottom,shape=inner_right,waterlogged=false]": 1
+      "minecraft:polished_andesite_stairs[facing=south,half=top,shape=straight,waterlogged=false]": 1
     },
     "%": {
-      "minecraft:polished_andesite_stairs[facing=west,half=bottom,shape=straight,waterlogged=false]": 1
+      "minecraft:polished_andesite_stairs[facing=west,half=bottom,shape=inner_right,waterlogged=false]": 1
     },
     "&": {
-      "minecraft:polished_andesite_stairs[facing=west,half=top,shape=straight,waterlogged=false]": 1
+      "minecraft:polished_andesite_stairs[facing=west,half=bottom,shape=straight,waterlogged=false]": 1
     },
     "(": {
-      "minecraft:quartz_pillar[axis=y]": 1
+      "minecraft:polished_andesite_stairs[facing=west,half=top,shape=straight,waterlogged=false]": 1
     },
     ")": {
-      "minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]": 1
+      "minecraft:quartz_pillar[axis=y]": 1
     },
     "*": {
-      "minecraft:smooth_stone": 1
+      "minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]": 1
     },
     "+": {
-      "minecraft:stone_brick_slab[type=bottom,waterlogged=false]": 1
+      "minecraft:smooth_stone": 1
     },
     ",": {
-      "minecraft:stone_bricks": 1
+      "minecraft:stone_brick_slab[type=bottom,waterlogged=false]": 1
     },
     "-": {
+      "minecraft:stone_bricks": 1
+    },
+    "/": {
       "minecraft:structure_void": 1
     }
   }

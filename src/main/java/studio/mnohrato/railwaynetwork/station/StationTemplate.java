@@ -1,13 +1,16 @@
 package studio.mnohrato.railwaynetwork.station;
 
 import com.mojang.serialization.DataResult;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /// A resolved station template: layout, chunk parts, palette and track rules
 /// for one station design.
@@ -66,15 +69,6 @@ public record StationTemplate(
 			.at( x % StationLayout.CHUNK_SIZE, y, z % StationLayout.CHUNK_SIZE );
 	}
 	
-	/// @return the track mask character at station-local `(x, z)`, or `' '` if
-	/// no part covers the coordinates or the part has no tracks
-	public char trackAt( int x, int z )
-	{
-		if( x < 0 || x >= width( ) || z < 0 || z >= depth( ) ) return StationPalette.EMPTY;
-		return parts.get( x / StationLayout.CHUNK_SIZE ).get( z / StationLayout.CHUNK_SIZE )
-			.trackAt( x % StationLayout.CHUNK_SIZE, z % StationLayout.CHUNK_SIZE );
-	}
-	
 	/// Checks the cross-resource invariants that cannot be enforced by any one
 	/// of the resource codecs on its own.
 	public DataResult< StationTemplate > validate( )
@@ -82,9 +76,46 @@ public record StationTemplate(
 		DataResult< StationLayout > layoutResult = layout.validate( );
 		if( layoutResult.error( ).isPresent( ) ) return buildError( "Station layout '%s': %s", id, layoutResult.error( ).get( ).message( ) );
 		
-		if( trackRules.railY( ) < 0 ) return buildError( "Station track rules rail_y (%d) is negative", trackRules.railY( ) );
-		if( trackRules.railY( ) >= layout.height( ) )
-			return buildError( "Station track rules rail_y (%d) is outside layout height %d", trackRules.railY( ), layout.height( ) );
+		if( trackRules.endpoints( ).isEmpty( ) ) return buildError( "Station '%s' must declare at least one connectable track endpoint", id );
+		
+		Set< BlockPos > endpointPositions = new HashSet<>( );
+		for( Map.Entry< TrackGauge, List< StationTrackEndpoint > > entry : trackRules.endpoints( ).entrySet( ) )
+		{
+			if( entry.getValue( ).isEmpty( ) )
+				return buildError( "Station '%s' track gauge '%s' has no connectable endpoints", id, entry.getKey( ).getSerializedName( ) );
+			
+			for( StationTrackEndpoint endpoint : entry.getValue( ) )
+			{
+				BlockPos pos = endpoint.pos( );
+				if( !endpointPositions.add( pos ) )
+				{
+					return buildError(
+						"Station '%s' lists connectable track position (%d, %d, %d) more than once",
+						id,
+						pos.getX( ),
+						pos.getY( ),
+						pos.getZ( )
+					);
+				}
+				
+				if( pos.getX( ) < 0 || pos.getX( ) >= width( )
+				    || pos.getY( ) < 0 || pos.getY( ) >= height( )
+				    || pos.getZ( ) < 0 || pos.getZ( ) >= depth( ) )
+				{
+					return buildError(
+						"Station '%s' connectable track position (%d, %d, %d) for gauge '%s' is outside layout dimensions %dx%dx%d",
+						id,
+						pos.getX( ),
+						pos.getY( ),
+						pos.getZ( ),
+						entry.getKey( ).getSerializedName( ),
+						width( ),
+						height( ),
+						depth( )
+					);
+				}
+			}
+		}
 		
 		if( parts.size( ) != layout.chunkCountX( ) )
 			return buildError( "Station '%s' has %d resolved chunk columns; expected %d", id, parts.size( ), layout.chunkCountX( ) );
@@ -95,7 +126,6 @@ public record StationTemplate(
 			if( entry.getValue( ).isEmpty( ) ) return buildError( "Station palette '%s' has an empty entry for '%s'", id, entry.getKey( ) );
 		}
 		
-		boolean hasTrack = false;
 		for( int chunkX = 0; chunkX < layout.chunkCountX( ); chunkX++ )
 		{
 			List< StationPart > column = parts.get( chunkX );
@@ -152,30 +182,8 @@ public record StationTemplate(
 					}
 				}
 				
-				for( int z = 0; z < StationLayout.CHUNK_SIZE; z++ )
-				{
-					for( int x = 0; x < StationLayout.CHUNK_SIZE; x++ )
-					{
-						char character = part.trackAt( x, z );
-						if( character == StationPalette.EMPTY ) continue;
-						if( !trackRules.hasGauge( character ) )
-						{
-							String message = "Station '%s' uses track rule '%s' in part '%s' at local x=%d, z=%d but its gauge palette does not define it".formatted(
-								id,
-								character,
-								partId,
-								x,
-								z
-							);
-							return DataResult.error( ( ) -> message );
-						}
-						hasTrack = true;
-					}
-				}
 			}
 		}
-		
-		if( !hasTrack ) return buildError( "Station '%s' must contain at least one track cell", id );
 		
 		return DataResult.success( this );
 	}

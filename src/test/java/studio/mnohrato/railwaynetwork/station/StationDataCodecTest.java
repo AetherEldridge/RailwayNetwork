@@ -25,8 +25,10 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -91,25 +93,16 @@ class StationDataCodecTest
 	}
 	
 	@Test
-	void partCodecRequiresChunkSizedMatrices( )
+	void partCodecRequiresChunkSizedLayers( )
 	{
-		StationPart valid = decode( StationPart.CODEC, partJson( 1, 'A', "S               " ) );
+		StationPart valid = decode( StationPart.CODEC, partJson( 1, 'A' ) );
 		assertEquals( 1, valid.height( ) );
 		assertEquals( 'A', valid.at( 0, 0, 0 ) );
-		assertEquals( 'S', valid.trackAt( 0, 0 ) );
-		assertTrue( valid.hasTracks( ) );
+		assertEquals( StationPalette.EMPTY, valid.at( 0, 1, 0 ) );
 		
-		JsonObject badRow = partJson( 1, 'A', "S               " );
+		JsonObject badRow = partJson( 1, 'A' );
 		badRow.getAsJsonArray( "layers" ).get( 0 ).getAsJsonArray( ).set( 0, new JsonPrimitive( ".".repeat( 15 ) ) );
 		assertTrue( StationPart.CODEC.parse( JsonOps.INSTANCE, badRow ).error( ).isPresent( ) );
-		
-		JsonObject badTrackRow = partJson( 1, 'A', "S".repeat( 15 ) );
-		assertTrue( StationPart.CODEC.parse( JsonOps.INSTANCE, badTrackRow ).error( ).isPresent( ) );
-		
-		JsonObject noTracks = partJson( 1, 'A' );
-		StationPart withoutTracks = decode( StationPart.CODEC, noTracks );
-		assertFalse( withoutTracks.hasTracks( ) );
-		assertEquals( StationPalette.EMPTY, withoutTracks.trackAt( 0, 0 ) );
 	}
 	
 	@Test
@@ -143,7 +136,7 @@ class StationDataCodecTest
 	@Test
 	void partCodecReadsPartLocalBlockEntityNbt( )
 	{
-		JsonObject json = partJson( 2, 'A', "S               " );
+		JsonObject json = partJson( 2, 'A' );
 		JsonObject nbts = new JsonObject( );
 		nbts.addProperty( "3,1,4", "{id:\"minecraft:chest\",Items:[]}" );
 		json.add( "nbts", nbts );
@@ -179,42 +172,99 @@ class StationDataCodecTest
 	}
 	
 	@Test
-	void trackRulesCodecReadsGaugePalette( )
+	void trackRulesCodecReadsConnectableEndpoints( )
 	{
-		StationTrackRules rules = decode( StationTrackRules.CODEC, trackRulesJson( ) );
-		assertEquals( 0, rules.railY( ) );
-		assertTrue( rules.hasGauge( 'S' ) );
-		assertEquals( List.of( TrackGauge.STANDARD ), rules.gaugePalette( ).get( 'S' ) );
+		JsonObject json = trackRulesJson( );
+		JsonArray narrow = new JsonArray( );
+		narrow.add( endpointJson( 0, 1, 6, "xo", 1 ) );
+		json.add( "narrow", narrow );
 		
-		JsonObject duplicate = trackRulesJson( );
-		duplicate.getAsJsonObject( "gauges" ).getAsJsonArray( "S" ).add( new JsonPrimitive( "standard" ) );
-		assertTrue( StationTrackRules.CODEC.parse( JsonOps.INSTANCE, duplicate ).error( ).isPresent( ) );
+		StationTrackRules rules = decode( StationTrackRules.CODEC, json );
+		assertEquals( Set.of( TrackGauge.STANDARD, TrackGauge.NARROW ), rules.endpoints( ).keySet( ) );
+		
+		List< StationTrackEndpoint > standard = rules.endpoints( ).get( TrackGauge.STANDARD );
+		assertEquals( List.of( new StationTrackEndpoint( new BlockPos( 0, 0, 0 ), "xo", 0 ) ), standard );
+		
+		List< StationTrackEndpoint > narrowEndpoints = rules.endpoints( ).get( TrackGauge.NARROW );
+		assertEquals( List.of( new StationTrackEndpoint( new BlockPos( 0, 1, 6 ), "xo", 1 ) ), narrowEndpoints );
+		
+		JsonObject duplicatePosition = trackRulesJson( );
+		JsonArray duplicateNarrow = new JsonArray( );
+		duplicateNarrow.add( endpointJson( 0, 0, 0, "zo", 0 ) );
+		duplicatePosition.add( "narrow", duplicateNarrow );
+		assertTrue( StationTrackRules.CODEC.parse( JsonOps.INSTANCE, duplicatePosition ).error( ).isPresent( ) );
+		
+		JsonObject unknownGauge = new JsonObject( );
+		JsonArray weird = new JsonArray( );
+		weird.add( endpointJson( 0, 0, 0, "xo", 0 ) );
+		unknownGauge.add( "broad", weird );
+		assertTrue( StationTrackRules.CODEC.parse( JsonOps.INSTANCE, unknownGauge ).error( ).isPresent( ) );
+		
+		JsonObject emptyGauge = new JsonObject( );
+		emptyGauge.add( "standard", new JsonArray( ) );
+		assertTrue( StationTrackRules.CODEC.parse( JsonOps.INSTANCE, emptyGauge ).error( ).isPresent( ) );
+		
+		assertTrue( StationTrackRules.CODEC.parse( JsonOps.INSTANCE, new JsonObject( ) ).error( ).isPresent( ) );
+	}
+	
+	@Test
+	void trackRulesCodecRejectsMalformedEndpoints( )
+	{
+		JsonObject blankShape = trackRulesJson( );
+		blankShape.getAsJsonArray( "standard" ).get( 0 ).getAsJsonObject( ).addProperty( "shape", " " );
+		assertTrue( StationTrackRules.CODEC.parse( JsonOps.INSTANCE, blankShape ).error( ).isPresent( ) );
+		
+		JsonObject negativeStraightness = trackRulesJson( );
+		negativeStraightness.getAsJsonArray( "standard" ).get( 0 ).getAsJsonObject( ).addProperty( "straightness", -1 );
+		assertTrue( StationTrackRules.CODEC.parse( JsonOps.INSTANCE, negativeStraightness ).error( ).isPresent( ) );
+		
+		JsonObject badPosition = trackRulesJson( );
+		JsonArray badPos = new JsonArray( );
+		badPos.add( 0 );
+		badPos.add( 0 );
+		badPosition.getAsJsonArray( "standard" ).get( 0 ).getAsJsonObject( ).add( "pos", badPos );
+		assertTrue( StationTrackRules.CODEC.parse( JsonOps.INSTANCE, badPosition ).error( ).isPresent( ) );
 	}
 	
 	@Test
 	void templateValidationChecksCrossResourceConstraints( )
 	{
-		StationTemplate template = template( 1, 1, 1, new char[] { 'A', '.' }, List.of( "S               " ) );
+		StationTemplate template = template( 1, 1, 1, new char[] { 'A', '.' } );
 		assertFalse( template.validate( ).error( ).isPresent( ) );
 		
-		StationTemplate wrongHeight = template( 1, 2, 1, new char[] { 'A', '.' }, List.of( "S               " ) );
+		StationTemplate wrongHeight = template( 1, 2, 1, new char[] { 'A', '.' } );
 		assertTrue( wrongHeight.validate( ).error( ).isPresent( ) );
 		
-		StationTemplate unknownBlock = template( 1, 1, 1, new char[] { 'B', '.' }, List.of( "S               " ) );
+		StationTemplate unknownBlock = template( 1, 1, 1, new char[] { 'B', '.' } );
 		assertTrue( unknownBlock.validate( ).error( ).isPresent( ) );
 		
-		StationTemplate unknownGauge = template( 1, 1, 1, new char[] { 'A', '.' }, List.of( "G               " ) );
-		assertTrue( unknownGauge.validate( ).error( ).isPresent( ) );
+		StationTemplate outsideEndpoint = template(
+			1,
+			1,
+			1,
+			new char[] { 'A', '.' },
+			decode( StationTrackRules.CODEC, trackRulesJson( 16, 0, 0 ) )
+		);
+		assertTrue( outsideEndpoint.validate( ).error( ).isPresent( ) );
 		
-		StationTemplate noTracks = template( 1, 1, 1, new char[] { 'A', '.' }, null );
-		assertTrue( noTracks.validate( ).error( ).isPresent( ) );
+		StationTrackEndpoint endpoint = new StationTrackEndpoint( new BlockPos( 0, 0, 0 ), "xo", 0 );
+		StationTemplate duplicateEndpoint = template(
+			1,
+			1,
+			1,
+			new char[] { 'A', '.' },
+			new StationTrackRules( Map.of( TrackGauge.STANDARD, List.of( endpoint, endpoint ) ) )
+		);
+		assertTrue( duplicateEndpoint.validate( ).error( ).isPresent( ) );
+		
+		StationTemplate noEndpoints = template( 1, 1, 1, new char[] { 'A', '.' }, new StationTrackRules( Map.of( ) ) );
+		assertTrue( noEndpoints.validate( ).error( ).isPresent( ) );
 	}
 	
 	@Test
 	void codecsRoundTrip( )
 	{
 		RoundTrip.check( StationPalette.CODEC, decode( StationPalette.CODEC, paletteJson( ) ) );
-		RoundTrip.check( StationPart.CODEC, decode( StationPart.CODEC, partJson( 1, 'A', "S               " ) ) );
 		RoundTrip.check( StationPart.CODEC, decode( StationPart.CODEC, partJson( 1, 'A' ) ) );
 		RoundTrip.check( StationTrackRules.CODEC, decode( StationTrackRules.CODEC, trackRulesJson( ) ) );
 		RoundTrip.check( StationLayout.CODEC, decode( StationLayout.CODEC, layoutJson( 2, 1, 1, List.of(
@@ -229,7 +279,7 @@ class StationDataCodecTest
 		StationPalette palette = decode( StationPalette.CODEC, paletteJson( ) );
 		StationLayout layout = decode( StationLayout.CODEC, layoutJson( 1, 1, 1, List.of( List.of( PART_00_ID ) ) ) );
 		StationTrackRules rules = decode( StationTrackRules.CODEC, trackRulesJson( ) );
-		StationPart part = decode( StationPart.CODEC, partJson( 1, 'A', "S               " ) );
+		StationPart part = decode( StationPart.CODEC, partJson( 1, 'A' ) );
 		
 		DataResult< Map< ResourceLocation, StationTemplate > > resolved = StationTemplateResolver.resolve(
 			Map.of( LAYOUT_ID, layout ),
@@ -265,14 +315,12 @@ class StationDataCodecTest
 	@Test
 	void templateAddressesBlocksThroughChunkParts( )
 	{
-		StationTemplate template = template( 2, 1, 1, new char[] { 'A', '.' }, List.of( "S               " ) );
+		StationTemplate template = template( 2, 1, 1, new char[] { 'A', '.' } );
 		assertEquals( 'A', template.at( 0, 0, 0 ) );
 		assertEquals( 'A', template.at( 15, 0, 0 ) );
 		assertEquals( '.', template.at( 16, 0, 0 ) );
 		assertEquals( StationPalette.EMPTY, template.at( -1, 0, 0 ) );
 		assertEquals( StationPalette.EMPTY, template.at( 0, 1, 0 ) );
-		assertEquals( 'S', template.trackAt( 0, 0 ) );
-		assertEquals( StationPalette.EMPTY, template.trackAt( 16, 0 ) );
 		assertEquals( 2, template.parts( ).size( ) );
 	}
 	
@@ -311,16 +359,39 @@ class StationDataCodecTest
 			nbtCount += part.nbts( ).size( );
 			assertFalse( part.validate( ).error( ).isPresent( ) );
 			assertEquals( layout.height( ), part.height( ) );
-			for( int z = 0; z < 16; z++ )
-			{
-				for( int x = 0; x < 16; x++ )
-				{
-					char track = part.trackAt( x, z );
-					if( track != StationPalette.EMPTY ) assertTrue( rules.hasGauge( track ) );
-				}
-			}
 		}
 		assertEquals( 100, nbtCount );
+		
+		Set< TrackGauge > gauges = rules.endpoints( ).keySet( );
+		assertEquals( Set.of( TrackGauge.STANDARD ), gauges );
+		List< StationTrackEndpoint > endpoints = rules.endpoints( ).get( TrackGauge.STANDARD );
+		assertEquals( 12, endpoints.size( ) );
+		
+		Set< BlockPos > expectedPositions = new HashSet<>( );
+		for( int x : new int[] { 0, 255 } )
+		{
+			for( int z : new int[] { 35, 50, 56, 61, 67, 82 } ) expectedPositions.add( new BlockPos( x, 1, z ) );
+		}
+		
+		Set< BlockPos > actualPositions = new HashSet<>( );
+		char trackChar = trackCharacter( layout );
+		for( StationTrackEndpoint endpoint : endpoints )
+		{
+			BlockPos pos = endpoint.pos( );
+			actualPositions.add( pos );
+			assertEquals( "xo", endpoint.shape( ) );
+			assertEquals( 0, endpoint.straightness( ) );
+			ResourceLocation partId = layout.parts( )
+				.get( pos.getX( ) / StationLayout.CHUNK_SIZE )
+				.get( pos.getZ( ) / StationLayout.CHUNK_SIZE );
+			StationPart part = parts.get( partId );
+			assertNotNull( part );
+			assertEquals(
+				trackChar,
+				part.at( pos.getX( ) % StationLayout.CHUNK_SIZE, pos.getY( ), pos.getZ( ) % StationLayout.CHUNK_SIZE )
+			);
+		}
+		assertEquals( expectedPositions, actualPositions );
 		
 		StationPart nbtPart = parts.get( ResourceLocation.fromNamespaceAndPath( "railwaynetwork", "station_1/1_2" ) );
 		assertNotNull( nbtPart );
@@ -333,7 +404,7 @@ class StationDataCodecTest
 		// z=7..15) is padding filled with the configured reserved block.
 		StationPart corner = parts.get( ResourceLocation.fromNamespaceAndPath( "railwaynetwork", "station_1/0_5" ) );
 		assertNotNull( corner );
-		assertEquals( 'S', corner.trackAt( 0, 2 ) );
+		assertEquals( trackChar, corner.at( 0, 1, 2 ) );
 		char reserved = corner.at( 0, 0, 7 );
 		assertNotEquals( StationPalette.EMPTY, reserved );
 		assertNotEquals( '.', reserved );
@@ -346,25 +417,47 @@ class StationDataCodecTest
 		}
 	}
 	
+	/// Reads the built-in station palette as plain JSON (so the test does not
+	/// need Create's block registry) and returns the character used for the
+	/// Create standard track block.
+	private static char trackCharacter( @NonNull StationLayout layout ) throws IOException
+	{
+		JsonObject palette = readResource(
+			"/data/" + layout.palette( ).getNamespace( ) + "/railwaynetwork/palettes/" + layout.palette( ).getPath( ) + ".json"
+		).getAsJsonObject( ).getAsJsonObject( "palette" );
+		for( Map.Entry< String, JsonElement > entry : palette.entrySet( ) )
+		{
+			for( String state : entry.getValue( ).getAsJsonObject( ).keySet( ) )
+			{
+				if( state.equals( "create:track" ) || state.startsWith( "create:track[" ) ) return entry.getKey( ).charAt( 0 );
+			}
+		}
+		throw new AssertionError( "Station palette has no Create track entry" );
+	}
+	
 	/// Builds and resolves a station whose first part uses the first character
-	/// and every further part uses the second character. The track mask, when
-	/// non-null, is applied to the first part only.
+	/// and every further part uses the second character.
 	@NonNull
-	private static StationTemplate template( int chunkCountX, int layoutHeight, int partHeight, char[] blockChars, List< String > trackRows )
+	private static StationTemplate template( int chunkCountX, int layoutHeight, int partHeight, char[] blockChars )
+	{
+		return template( chunkCountX, layoutHeight, partHeight, blockChars, decode( StationTrackRules.CODEC, trackRulesJson( ) ) );
+	}
+	
+	@NonNull
+	private static StationTemplate template( int chunkCountX, int layoutHeight, int partHeight, char[] blockChars, StationTrackRules rules )
 	{
 		StationPalette palette = decode( StationPalette.CODEC, paletteJson( ) );
 		StationLayout layout = decode(
 			StationLayout.CODEC,
 			layoutJson( chunkCountX, 1, layoutHeight, chunkColumns( chunkCountX, 1 ) )
 		);
-		StationTrackRules rules = decode( StationTrackRules.CODEC, trackRulesJson( ) );
 		
 		List< List< StationPart > > parts = new java.util.ArrayList<>( );
 		for( int chunkX = 0; chunkX < chunkCountX; chunkX++ )
 		{
 			StationPart part = decode(
 				StationPart.CODEC,
-				partJson( partHeight, blockChars[ Math.min( chunkX, blockChars.length - 1 ) ], chunkX == 0 ? trackRows : null )
+				partJson( partHeight, blockChars[ Math.min( chunkX, blockChars.length - 1 ) ] )
 			);
 			parts.add( List.of( part ) );
 		}
@@ -403,9 +496,8 @@ class StationDataCodecTest
 	
 	/// @param height number of layers in the generated part, starting from air
 	/// @param fill the character used for the first layer
-	/// @param trackRows optional track rows applied to the first layer
 	@NonNull
-	private static JsonObject partJson( int height, char fill, List< String > trackRows )
+	private static JsonObject partJson( int height, char fill )
 	{
 		JsonObject json = new JsonObject( );
 		JsonArray layers = new JsonArray( );
@@ -417,26 +509,7 @@ class StationDataCodecTest
 			layers.add( layer );
 		}
 		json.add( "layers", layers );
-		
-		if( trackRows != null )
-		{
-			JsonArray tracks = new JsonArray( );
-			for( int z = 0; z < 16; z++ ) tracks.add( z < trackRows.size( ) ? trackRows.get( z ) : " ".repeat( 16 ) );
-			json.add( "tracks", tracks );
-		}
 		return json;
-	}
-	
-	@NonNull
-	private static JsonObject partJson( int height, char fill, String trackRow )
-	{
-		return partJson( height, fill, trackRow == null ? null : List.of( trackRow ) );
-	}
-	
-	@NonNull
-	private static JsonObject partJson( int height, char fill )
-	{
-		return partJson( height, fill, ( List< String > ) null );
 	}
 	
 	@NonNull
@@ -463,14 +536,31 @@ class StationDataCodecTest
 	@NonNull
 	private static JsonObject trackRulesJson( )
 	{
+		return trackRulesJson( 0, 0, 0 );
+	}
+	
+	@NonNull
+	private static JsonObject trackRulesJson( int x, int y, int z )
+	{
 		JsonObject json = new JsonObject( );
-		json.addProperty( "rail_y", 0 );
-		JsonObject gauges = new JsonObject( );
 		JsonArray standard = new JsonArray( );
-		standard.add( "standard" );
-		gauges.add( "S", standard );
-		json.add( "gauges", gauges );
+		standard.add( endpointJson( x, y, z, "xo", 0 ) );
+		json.add( "standard", standard );
 		return json;
+	}
+	
+	@NonNull
+	private static JsonObject endpointJson( int x, int y, int z, String shape, int straightness )
+	{
+		JsonObject endpoint = new JsonObject( );
+		JsonArray pos = new JsonArray( );
+		pos.add( x );
+		pos.add( y );
+		pos.add( z );
+		endpoint.add( "pos", pos );
+		endpoint.addProperty( "shape", shape );
+		endpoint.addProperty( "straightness", straightness );
+		return endpoint;
 	}
 	
 	@NonNull
