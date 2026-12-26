@@ -67,7 +67,7 @@ public class DebugSubCmd
 		StructureTemplate template = serverLevel.getStructureManager( ).getOrCreate( name );
 		
 		BlockPos size = new BlockPos( max.getX( ) - min.getX( ) + 1, max.getY( ) - min.getY( ) + 1, max.getZ( ) - min.getZ( ) + 1 );
-		template.fillFromWorld( serverLevel, min, size, true, null );
+		template.fillFromWorld( serverLevel, min, size, false, null );
 		
 		CompoundTag saved = template.save( new CompoundTag( ) );
 		

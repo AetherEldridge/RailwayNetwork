@@ -111,7 +111,7 @@ public class Placing
 		}
 	}
 	
-	private static boolean attachNBT( LevelAccessor level, BlockPos.MutableBlockPos pos, @NotNull BlockState blockState, @NotNull CompoundTag nbt )
+	private static boolean attachNBT( @NotNull LevelAccessor level, BlockPos.MutableBlockPos pos, @NotNull BlockState blockState, @NotNull CompoundTag nbt )
 	{
 		BlockEntity blockEntity = level.getBlockEntity( pos );
 		if( blockEntity == null )
