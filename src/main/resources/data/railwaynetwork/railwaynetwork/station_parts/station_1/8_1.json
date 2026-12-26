@@ -504,5 +504,8 @@
       "................",
       "................"
     ]
-  ]
+  ],
+  "nbts": {
+    "0,15,14": "{LastRefreshed:0L,Item:{id:\"minecraft:polished_andesite\",Count:1b},IsController:1b,Platform:\"\",Filter:\"\",XSize:2b,YSize:1b,DisplayId:\"createrailwaysnavigator:platform/running_text\",Material:{Name:\"minecraft:polished_andesite\"},id:\"createrailwaysnavigator:advanced_display_block_entity\",Glowing:0b,DisplaySettings:{TimeDisplay:0b,BackColor:0,FontColor:-1}}"
+  }
 }

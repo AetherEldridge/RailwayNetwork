@@ -504,5 +504,17 @@
       "................",
       "................"
     ]
-  ]
+  ],
+  "nbts": {
+    "4,11,4": "{Filter:{id:\"minecraft:air\",Count:1b},FilterAmount:64,id:\"create:contraption_controls\",Disabled:0b,Powered:0b,UpTo:1b}",
+    "4,12,3": "{LastRefreshed:0L,Item:{id:\"create:andesite_casing\",Count:1b},IsController:1b,Platform:\"\",Filter:\"\",XSize:1b,YSize:1b,DisplayId:\"createrailwaysnavigator:train_destination/simple\",Material:{Name:\"create:andesite_casing\"},id:\"createrailwaysnavigator:advanced_display_block_entity\",Glowing:0b,DisplaySettings:{TrainNameWidth:-1b,ShowDoNotBoardText:1b,BackColor:0,FontColor:-1,ShowLineColor:0b}}",
+    "6,11,4": "{Filter:{id:\"minecraft:air\",Count:1b},FilterAmount:64,id:\"create:contraption_controls\",Disabled:0b,Powered:0b,UpTo:1b}",
+    "6,12,3": "{LastRefreshed:0L,Item:{id:\"create:andesite_casing\",Count:1b},IsController:1b,Platform:\"\",Filter:\"\",XSize:1b,YSize:1b,DisplayId:\"createrailwaysnavigator:train_destination/simple\",Material:{Name:\"create:andesite_casing\"},id:\"createrailwaysnavigator:advanced_display_block_entity\",Glowing:0b,DisplaySettings:{TrainNameWidth:-1b,ShowDoNotBoardText:1b,BackColor:0,FontColor:-1,ShowLineColor:0b}}",
+    "8,11,4": "{Filter:{id:\"minecraft:air\",Count:1b},FilterAmount:64,id:\"create:contraption_controls\",Disabled:0b,Powered:0b,UpTo:1b}",
+    "8,12,3": "{LastRefreshed:0L,Item:{id:\"create:andesite_casing\",Count:1b},IsController:1b,Platform:\"\",Filter:\"\",XSize:1b,YSize:1b,DisplayId:\"createrailwaysnavigator:train_destination/simple\",Material:{Name:\"create:andesite_casing\"},id:\"createrailwaysnavigator:advanced_display_block_entity\",Glowing:0b,DisplaySettings:{TrainNameWidth:-1b,ShowDoNotBoardText:1b,BackColor:0,FontColor:-1,ShowLineColor:0b}}",
+    "10,11,4": "{Filter:{id:\"minecraft:air\",Count:1b},FilterAmount:64,id:\"create:contraption_controls\",Disabled:0b,Powered:0b,UpTo:1b}",
+    "10,12,3": "{LastRefreshed:0L,Item:{id:\"create:andesite_casing\",Count:1b},IsController:1b,Platform:\"\",Filter:\"\",XSize:1b,YSize:1b,DisplayId:\"createrailwaysnavigator:train_destination/simple\",Material:{Name:\"create:andesite_casing\"},id:\"createrailwaysnavigator:advanced_display_block_entity\",Glowing:0b,DisplaySettings:{TrainNameWidth:-1b,ShowDoNotBoardText:1b,BackColor:0,FontColor:-1,ShowLineColor:0b}}",
+    "12,11,4": "{Filter:{id:\"minecraft:air\",Count:1b},FilterAmount:64,id:\"create:contraption_controls\",Disabled:0b,Powered:0b,UpTo:1b}",
+    "12,12,3": "{LastRefreshed:0L,Item:{id:\"create:andesite_casing\",Count:1b},IsController:1b,Platform:\"\",Filter:\"\",XSize:1b,YSize:1b,DisplayId:\"createrailwaysnavigator:train_destination/simple\",Material:{Name:\"create:andesite_casing\"},id:\"createrailwaysnavigator:advanced_display_block_entity\",Glowing:0b,DisplaySettings:{TrainNameWidth:-1b,ShowDoNotBoardText:1b,BackColor:0,FontColor:-1,ShowLineColor:0b}}"
+  }
 }

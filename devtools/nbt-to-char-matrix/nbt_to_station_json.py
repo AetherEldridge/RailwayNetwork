@@ -1,11 +1,5 @@
 #!/usr/bin/env python3
 """
-
-===============================================================================
-Haven't found a way to save block entity properties from within the game yet,
-so this script can't handle block entities in NBT files for now.
-===============================================================================
-
 Convert a Minecraft structure NBT file into a chunk-puzzle station template.
 
 The station is split into 16x16 chunk parts, mirroring the LostCities
@@ -37,6 +31,13 @@ Track blocks are removed from the part layers and written to each part's
 palette. The converter is intentionally deterministic: palette characters are
 assigned in sorted block-state order.
 
+Block-entity NBT is written to each part's optional ``nbts`` object. Its keys
+are part-local positions in ``x,y,z`` form (relative to the chunk part's
+minimum corner) and its values are SNBT strings. This mirrors the
+``StationPart`` format, where the game parses each value into a
+``CompoundTag``. SNBT is used because a JSON object cannot preserve every NBT
+numeric and array tag type.
+
 Example:
     python nbt_to_station_json.py station_1_256_28_87.nbt --id station_1
 
@@ -45,8 +46,7 @@ that directory's contents into ``data/<namespace>/railwaynetwork/`` to install
 them. For the bundled namespace that is
 ``src/main/resources/data/railwaynetwork/railwaynetwork/``.
 
-The JSON format cannot preserve block-entity NBT or entities. They are reported
-and otherwise ignored.
+Non-block entities are reported and otherwise ignored.
 """
 
 from __future__ import annotations
@@ -234,6 +234,7 @@ def convert_structure(
 	noop_counts: Counter[ str ] = Counter( )
 	block_entity_counts: Counter[ str ] = Counter( )
 	track_block_entity_count = 0
+	nbt_cells: list[ tuple[ int, int, int, str ] ] = [ ]
 	seen_positions: set[ tuple[ int, int, int ] ] = set( )
 
 	for block in root[ "blocks" ]:
@@ -261,6 +262,12 @@ def convert_structure(
 		has_nbt = "nbt" in block
 		if has_nbt:
 			block_entity_counts[ block_name ] += 1
+			nbt_tag = block[ "nbt" ]
+			if not isinstance( nbt_tag, nbtlib.Compound ):
+				raise ConversionError(
+					f"Block at {position} has a non-compound NBT tag: {type( nbt_tag ).__name__}"
+				)
+			nbt_cells.append( (x, y, z, nbtlib.serialize_tag( nbt_tag, compact=True )) )
 
 		if block_name in track_blocks:
 			track_cells.append( (x, y, z, block_name) )
@@ -362,6 +369,11 @@ def convert_structure(
 			track_rows_by_part[ part_key ] = rows
 		rows[ z % CHUNK_SIZE ][ x % CHUNK_SIZE ] = gauge_chars[ track_blocks[ name ] ]
 
+	nbt_entries_by_part: dict[ tuple[ int, int ], list[ tuple[ int, int, int, str ] ] ] = { }
+	for x, y, z, snbt in nbt_cells:
+		part_key = (x // CHUNK_SIZE, z // CHUNK_SIZE)
+		nbt_entries_by_part.setdefault( part_key, [ ] ).append( (x % CHUNK_SIZE, y, z % CHUNK_SIZE, snbt) )
+
 	part_documents: dict[ tuple[ int, int ], dict[ str, Any ] ] = { }
 	for chunk_x in range( chunk_count_x ):
 		for chunk_z in range( chunk_count_z ):
@@ -376,6 +388,12 @@ def convert_structure(
 			track_rows = track_rows_by_part.get( (chunk_x, chunk_z) )
 			if track_rows is not None:
 				part_document[ "tracks" ] = [ "".join( row ) for row in track_rows ]
+			nbt_entries = nbt_entries_by_part.get( (chunk_x, chunk_z) )
+			if nbt_entries is not None:
+				part_document[ "nbts" ] = {
+					f"{local_x},{local_y},{local_z}": snbt
+					for local_x, local_y, local_z, snbt in sorted( nbt_entries )
+				}
 			part_documents[ (chunk_x, chunk_z) ] = part_document
 
 	palette_document = {
@@ -422,6 +440,8 @@ def convert_structure(
 		"used_gauges": used_gauges,
 		"block_entity_counts": block_entity_counts,
 		"track_block_entity_count": track_block_entity_count,
+		"nbt_cell_count": len( nbt_cells ),
+		"nbt_part_count": len( nbt_entries_by_part ),
 		"entity_count": len( root[ "entities" ] ) if "entities" in root else 0,
 		"noop_counts": noop_counts,
 		"normal_state_count": len( normal_states ),
@@ -496,21 +516,47 @@ def validate_documents(
 							)
 
 			tracks = part_document.get( "tracks" )
-			if tracks is None:
-				continue
-			if not isinstance( tracks, list ) or len( tracks ) != CHUNK_SIZE:
-				raise ConversionError( f"Generated part {part_id!r} has the wrong track mask size" )
-			for z, row in enumerate( tracks ):
-				if not isinstance( row, str ) or len( row ) != CHUNK_SIZE:
-					raise ConversionError( f"Generated part {part_id!r} track row {z} has the wrong width" )
-				for x, character in enumerate( row ):
-					if character == " ":
-						continue
-					if character not in gauges:
+			if tracks is not None:
+				if not isinstance( tracks, list ) or len( tracks ) != CHUNK_SIZE:
+					raise ConversionError( f"Generated part {part_id!r} has the wrong track mask size" )
+				for z, row in enumerate( tracks ):
+					if not isinstance( row, str ) or len( row ) != CHUNK_SIZE:
+						raise ConversionError( f"Generated part {part_id!r} track row {z} has the wrong width" )
+					for x, character in enumerate( row ):
+						if character == " ":
+							continue
+						if character not in gauges:
+							raise ConversionError(
+								f"Generated part {part_id!r} uses unknown gauge character {character!r} at {(x, z)}"
+							)
+						has_track = True
+			
+			nbts = part_document.get( "nbts" )
+			if nbts is not None:
+				if not isinstance( nbts, dict ):
+					raise ConversionError( f"Generated part {part_id!r} has a non-object nbts field" )
+				for key, snbt in nbts.items():
+					if not isinstance( key, str ) or not isinstance( snbt, str ):
+						raise ConversionError( f"Generated part {part_id!r} has a non-string NBT entry" )
+					parts = key.split( "," )
+					if len( parts ) != 3:
+						raise ConversionError( f"Generated part {part_id!r} has an invalid NBT position key {key!r}" )
+					try:
+						nbt_x, nbt_y, nbt_z = (int( part.strip( ) ) for part in parts)
+					except ValueError as exception:
 						raise ConversionError(
-							f"Generated part {part_id!r} uses unknown gauge character {character!r} at {(x, z)}"
+							f"Generated part {part_id!r} has an invalid NBT position key {key!r}"
+						) from exception
+					if not (0 <= nbt_x < CHUNK_SIZE and 0 <= nbt_y < expected_height and 0 <= nbt_z < CHUNK_SIZE):
+						raise ConversionError(
+							f"Generated part {part_id!r} has NBT at out-of-bounds position {(nbt_x, nbt_y, nbt_z)}"
 						)
-					has_track = True
+					try:
+						nbtlib.parse_nbt( snbt )
+					except Exception as exception:
+						raise ConversionError(
+							f"Generated part {part_id!r} has invalid SNBT at {key!r}: {exception}"
+						) from exception
 
 	if not has_track:
 		raise ConversionError( "Generated parts contain no track cells" )
@@ -629,15 +675,15 @@ def main( argv: list[ str ] | None = None ) -> int:
 		print( f"Ignored marker blocks: {dropped} (mode: {arguments.noop_mode})" )
 	if result[ "block_entity_counts" ]:
 		print(
-			"Warning: block-entity NBT is not representable by the station JSON format. "
-			"These block states were kept, but their NBT was ignored:"
+			f"Block-entity NBT: exported {result[ 'nbt_cell_count' ]} entries to "
+			f"'nbts' in {result[ 'nbt_part_count' ]} parts:"
 		)
 		for name, count in sorted( result[ "block_entity_counts" ].items( ) ):
 			print( f"  {name}: {count}" )
 	if result[ "track_block_entity_count" ]:
 		print(
-			f"Warning: {result[ 'track_block_entity_count' ]} track blocks had block-entity "
-			"data (curves/connections); only their positions and gauges were kept."
+			f"Note: {result[ 'track_block_entity_count' ]} track blocks had block-entity "
+			"data; it is exported in 'nbts' at their part-local positions."
 		)
 	if result[ "entity_count" ]:
 		print( f"Warning: ignored {result[ 'entity_count' ]} non-block entities." )

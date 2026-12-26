@@ -1,16 +1,16 @@
 package studio.mnohrato.railwaynetwork.util.placement;
 
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.TagParser;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.level.LevelWriter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -28,7 +28,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 public class Placing
 {
-	public static boolean station( LevelWriter level, StationLayout station, @NotNull BlockPos ori )
+	public static boolean station( LevelAccessor level, StationLayout station, @NotNull BlockPos ori )
 	{
 		if( station == null ) return false;
 		AtomicBoolean succeeded = new AtomicBoolean( true );
@@ -46,7 +46,7 @@ public class Placing
 		return succeeded.get( );
 	}
 	
-	public static boolean part( LevelWriter level, StationPart part, StationPalette palette, @NotNull BlockPos ori )
+	public static boolean part( LevelAccessor level, StationPart part, StationPalette palette, @NotNull BlockPos ori )
 	{
 		if( part == null ) return false;
 		AtomicBoolean succeeded = new AtomicBoolean( true );
@@ -70,12 +70,25 @@ public class Placing
 			if( blockState == null ) return;
 			
 			level.setBlock( mutable, blockState, Block.UPDATE_CLIENTS );
-			String snbt = part.nbts( ).getOrDefault( mutable, null );
-			if( snbt != null && blockState.hasBlockEntity( ) )
+			
+			if( part.nbts( ).isEmpty( ) ) return;
+			CompoundTag nbt = part.nbts( ).get( new BlockPos( x, y, z ) );
+			if( nbt == null ) return;
+			
+			if( !blockState.hasBlockEntity( ) )
 			{
-				boolean attached = attachNBT( snbt, mutable, blockState );
-				if( !attached ) succeeded.set( false );
+				RailwayNetwork.LOGGER.warn(
+					"Station part has NBT at local ({}, {}, {}) but block {} has no block entity",
+					x,
+					y,
+					z,
+					blockState
+				);
+				succeeded.set( false );
+				return;
 			}
+			
+			if( !attachNBT( level, mutable, blockState, nbt ) ) succeeded.set( false );
 		} );
 		
 		return succeeded.get( );
@@ -98,31 +111,27 @@ public class Placing
 		}
 	}
 	
-	@SuppressWarnings(
-		value = "DataFlowIssue"
-	)
-	private static boolean attachNBT( @NotNull String snbt, BlockPos.MutableBlockPos mutable, @NotNull BlockState blockState )
+	private static boolean attachNBT( LevelAccessor level, BlockPos.MutableBlockPos pos, @NotNull BlockState blockState, @NotNull CompoundTag nbt )
 	{
-		try
+		BlockEntity blockEntity = level.getBlockEntity( pos );
+		if( blockEntity == null )
 		{
-			( ( EntityBlock )blockState.getBlock( ) ).newBlockEntity( mutable, blockState ).load( TagParser.parseTag( snbt ) );
-		}
-		catch( CommandSyntaxException csEx )
-		{
-			RailwayNetwork.LOGGER.warn( "Invalid NBT string: ", csEx );
-			return false;
-		}
-		catch( NullPointerException npEx )
-		{
-			RailwayNetwork.LOGGER.warn( "Failed to attach NBT: ", npEx );
-			return false;
-		}
-		catch( ClassCastException ccEx )
-		{
-			RailwayNetwork.LOGGER.warn( "Block not an EntityBlock: ", ccEx );
+			RailwayNetwork.LOGGER.warn( "Failed to create block entity at {}", pos );
 			return false;
 		}
 		
+		try
+		{
+			blockEntity.load( nbt );
+		}
+		catch( RuntimeException exception )
+		{
+			RailwayNetwork.LOGGER.warn( "Failed to attach NBT at {}: ", pos, exception );
+			return false;
+		}
+		
+		blockEntity.setChanged( );
+		if( level instanceof Level actualLevel ) actualLevel.sendBlockUpdated( pos, blockState, blockState, Block.UPDATE_CLIENTS );
 		return true;
 	}
 }

@@ -9,6 +9,9 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.SharedConstants;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.util.RandomSource;
@@ -138,6 +141,44 @@ class StationDataCodecTest
 	}
 	
 	@Test
+	void partCodecReadsPartLocalBlockEntityNbt( )
+	{
+		JsonObject json = partJson( 2, 'A', "S               " );
+		JsonObject nbts = new JsonObject( );
+		nbts.addProperty( "3,1,4", "{id:\"minecraft:chest\",Items:[]}" );
+		json.add( "nbts", nbts );
+		
+		StationPart part = decode( StationPart.CODEC, json );
+		CompoundTag nbt = part.nbts( ).get( new BlockPos( 3, 1, 4 ) );
+		assertNotNull( nbt );
+		assertEquals( "minecraft:chest", nbt.getString( "id" ) );
+		assertTrue( nbt.getList( "Items", Tag.TAG_COMPOUND ).isEmpty( ) );
+		RoundTrip.check( StationPart.CODEC, part );
+	}
+	
+	@Test
+	void partCodecRejectsMalformedOrOutOfBoundsNbt( )
+	{
+		JsonObject badKey = partJson( 1, 'A' );
+		JsonObject badKeyNbts = new JsonObject( );
+		badKeyNbts.addProperty( "3;1;4", "{id:\"minecraft:chest\"}" );
+		badKey.add( "nbts", badKeyNbts );
+		assertTrue( StationPart.CODEC.parse( JsonOps.INSTANCE, badKey ).error( ).isPresent( ) );
+		
+		JsonObject outOfBounds = partJson( 1, 'A' );
+		JsonObject outOfBoundsNbts = new JsonObject( );
+		outOfBoundsNbts.addProperty( "16,0,0", "{id:\"minecraft:chest\"}" );
+		outOfBounds.add( "nbts", outOfBoundsNbts );
+		assertTrue( StationPart.CODEC.parse( JsonOps.INSTANCE, outOfBounds ).error( ).isPresent( ) );
+		
+		JsonObject badSnbt = partJson( 1, 'A' );
+		JsonObject badSnbtNbts = new JsonObject( );
+		badSnbtNbts.addProperty( "0,0,0", "{id:" );
+		badSnbt.add( "nbts", badSnbtNbts );
+		assertTrue( StationPart.CODEC.parse( JsonOps.INSTANCE, badSnbt ).error( ).isPresent( ) );
+	}
+	
+	@Test
 	void trackRulesCodecReadsGaugePalette( )
 	{
 		StationTrackRules rules = decode( StationTrackRules.CODEC, trackRulesJson( ) );
@@ -264,8 +305,10 @@ class StationDataCodecTest
 		assertFalse( layout.validate( ).error( ).isPresent( ) );
 		assertEquals( 96, parts.size( ) );
 		
+		int nbtCount = 0;
 		for( StationPart part : parts.values( ) )
 		{
+			nbtCount += part.nbts( ).size( );
 			assertFalse( part.validate( ).error( ).isPresent( ) );
 			assertEquals( layout.height( ), part.height( ) );
 			for( int z = 0; z < 16; z++ )
@@ -277,6 +320,14 @@ class StationDataCodecTest
 				}
 			}
 		}
+		assertEquals( 100, nbtCount );
+		
+		StationPart nbtPart = parts.get( ResourceLocation.fromNamespaceAndPath( "railwaynetwork", "station_1/1_2" ) );
+		assertNotNull( nbtPart );
+		CompoundTag stationNbt = nbtPart.nbts( ).get( new BlockPos( 5, 1, 6 ) );
+		assertNotNull( stationNbt );
+		assertEquals( "create:track_station", stationNbt.getString( "id" ) );
+		assertEquals( 3, stationNbt.getList( "PrevAxis", Tag.TAG_DOUBLE ).size( ) );
 		
 		// The NBT fixture is 87 blocks deep, so the last chunk row (local
 		// z=7..15) is padding filled with the configured reserved block.

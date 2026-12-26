@@ -522,5 +522,11 @@
     "                ",
     "                ",
     "                "
-  ]
+  ],
+  "nbts": {
+    "9,1,6": "{TargetOffset:{X:-66,Y:11,Z:-39},Owner:[I;940439953,-167562164,-1601161573,-1389718966],HasAttachedComputer:0b,TargetLine:0,id:\"create:display_link\",Source:{Id:\"createrailwaysnavigator:advanced_display\",AdvancedDisplay:1b,Filter:\"${station_name}\"}}",
+    "9,1,15": "{TargetOffset:{X:-64,Y:12,Z:-48},Owner:[I;940439953,-167562164,-1601161573,-1389718966],HasAttachedComputer:0b,TargetLine:0,id:\"create:display_link\",Source:{Id:\"createrailwaysnavigator:advanced_display\",AdvancedDisplay:1b,Filter:\"${station_name}\"}}",
+    "10,1,6": "{TargetDirection:0b,FailedCarriageIndex:-1,Ortho:1b,DoorControl:\"SOUTH\",HasAttachedComputer:0b,TargetTrack:{X:0,Y:0,Z:-3},PrevAxis:[1.0d,0.0d,0.0d],PrevTrainColor:0,Id:[I;-1910969536,-1070773952,-1917207945,-260814753],id:\"create:track_station\",OutputBuffer:{Size:8,Items:[]}}",
+    "10,1,15": "{TargetDirection:0b,FailedCarriageIndex:-1,Ortho:1b,DoorControl:\"NORTH\",HasAttachedComputer:0b,TargetTrack:{X:0,Y:0,Z:3},PrevAxis:[1.0d,0.0d,0.0d],PrevTrainColor:0,Id:[I;-765738466,-1672854470,-1088426626,-1449435017],id:\"create:track_station\",OutputBuffer:{Size:8,Items:[]}}"
+  }
 }
