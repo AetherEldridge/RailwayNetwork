@@ -8,9 +8,10 @@
 
 ---
 
-> This project is getting ready to completely rewrite the generation logic to make railway generation more
-> natural, and details like stations and signals will become much richer! But this will bring a lot of incompatible
-> changes!
+> This project is now rewriting the generation logic to make railway generation more natural, and details like stations 
+> and signals will become much richer! But this will bring a lot of incompatible changes!
+> 
+> **Currently, the mod cannot be used in formal play!**
 
 ---
 
